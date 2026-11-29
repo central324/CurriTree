@@ -9,6 +9,8 @@ import {
 } from './personal-channel.js';
 import {
   applyPersonalNodeStates,
+  getActivePersonalRoadmap,
+  matchesRoadmapFilters,
 } from './personal-view.js';
 
 const CYTOSCAPE_URL = 'https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.esm.min.mjs';
@@ -43,6 +45,13 @@ const elements = {
   detail: document.getElementById('course-detail'),
   announce: document.getElementById('roadmap-announce'),
   personalNotice: document.getElementById('personal-roadmap-notice'),
+  title: document.getElementById('roadmap-title'),
+  mode: document.getElementById('roadmap-mode'),
+  personalPanel: document.getElementById('personal-roadmap-panel'),
+  statusFilter: document.getElementById('roadmap-status-filter'),
+  statusReset: document.getElementById('roadmap-status-reset'),
+  filterResult: document.getElementById('roadmap-filter-result'),
+  reviewWarning: document.getElementById('roadmap-review-warning'),
 };
 
 const state = {
@@ -54,6 +63,8 @@ const state = {
   selectedId: null,
   focusId: null,
   personalRoadmap: null,
+  viewMode: 'general',
+  statusFilter: 'all',
 };
 
 function showStatus(message) {
@@ -367,13 +378,24 @@ function edgeId({ fromId, toId, relation }, direction) {
   return direction === 'prerequisites' ? `${relation}:${toId}->${fromId}` : `${relation}:${fromId}->${toId}`;
 }
 
-function inTrack(course) {
-  return state.track === 'all' || course.tags.includes(state.track);
+function activePersonalRoadmap() {
+  return getActivePersonalRoadmap(
+    state.personalRoadmap,
+    state.viewMode
+  );
+}
+
+function matchesFilters(course) {
+  return matchesRoadmapFilters(course, {
+    track: state.track,
+    statusFilter: state.statusFilter,
+    personalRoadmap: activePersonalRoadmap(),
+  });
 }
 
 // 현재 로드맵 유형에 맞게 범례를 갱신합니다.
 function renderRoadmapLegend() {
-  const isPersonal = state.personalRoadmap !== null;
+  const isPersonal = activePersonalRoadmap() !== null;
 
   elements.legend.classList.toggle(
     'is-personal',
@@ -407,12 +429,12 @@ function paint() {
 
     applyPersonalNodeStates(
       cy,
-      state.personalRoadmap
+      activePersonalRoadmap()
     );
 
     if (!selectedId) {
       cy.nodes('.course').forEach((node) => {
-        if (!inTrack(state.courseById.get(node.id()))) node.addClass('is-faded');
+        if (!matchesFilters(state.courseById.get(node.id()))) node.addClass('is-faded');
       });
       cy.edges().forEach((edge) => {
         if (!isEdgeShown(edge.data('relation'), false)) edge.addClass('is-hidden');
@@ -712,6 +734,110 @@ function afterPageScroll(callback) {
   setTimeout(run, 800);
 }
 
+// 개인 이수 현황과 필터 상태를 갱신합니다.
+function renderPersonalControls() {
+  const personal = activePersonalRoadmap();
+  const hasPersonal = state.personalRoadmap !== null;
+
+  elements.mode.hidden = !hasPersonal;
+  elements.personalPanel.hidden = !personal;
+
+  elements.title.textContent = personal
+    ? '내 전공 로드맵'
+    : '전공 로드맵';
+
+  for (const button of elements.mode.querySelectorAll(
+    '[data-roadmap-mode]'
+  )) {
+    button.setAttribute(
+      'aria-pressed',
+      String(
+        button.dataset.roadmapMode === state.viewMode
+      )
+    );
+  }
+
+  if (!hasPersonal) {
+    return;
+  }
+
+  elements.personalNotice.hidden = !personal;
+
+  if (!personal) {
+    return;
+  }
+
+  elements.personalNotice.textContent =
+    `${personal.admissionYear}학번 · ` +
+    `${state.curriculum.catalogYear}학년도 기준 교육과정`;
+
+  for (const button of elements.statusFilter.querySelectorAll(
+    '[data-status-filter]'
+  )) {
+    const status = button.dataset.statusFilter;
+
+    button.querySelector('[data-count]').textContent =
+      String(personal.counts[status]);
+
+    button.setAttribute(
+      'aria-pressed',
+      String(state.statusFilter === status)
+    );
+  }
+
+  elements.statusReset.setAttribute(
+    'aria-pressed',
+    String(state.statusFilter === 'all')
+  );
+
+  const total = state.curriculum.courses.length;
+
+  const matchingCount = state.curriculum.courses.filter(
+    matchesFilters
+  ).length;
+
+  elements.filterResult.textContent =
+    `전체 ${total}과목 중 현재 필터에 해당하는 과목: ` +
+    `${matchingCount}과목`;
+
+  elements.reviewWarning.hidden =
+    personal.reviewPendingCount === 0;
+
+  elements.reviewWarning.textContent =
+    personal.reviewPendingCount > 0
+      ? `확인이 필요한 이수내역이 ${personal.reviewPendingCount}개 있습니다.`
+      : '';
+}
+
+// 필터 변경 후 선택 과목과 키보드 포커스를 갱신합니다.
+function refreshFilteredRoadmap() {
+  renderPersonalControls();
+
+  if (
+    state.selectedId &&
+    !matchesFilters(
+      state.courseById.get(state.selectedId)
+    )
+  ) {
+    state.selectedId = null;
+  }
+
+  if (
+    state.focusId &&
+    !matchesFilters(
+      state.courseById.get(state.focusId)
+    )
+  ) {
+    state.focusId = null;
+  }
+
+  select(state.selectedId);
+
+  showFocus(
+    document.activeElement === elements.scroller
+  );
+}
+
 function renderFilter() {
   const options = [{ id: 'all', label: '전체' }, ...state.curriculum.tags.map((tag) => ({ id: tag, label: TAG_LABELS[tag] ?? tag }))];
   elements.filter.innerHTML = options
@@ -736,15 +862,75 @@ function bindEvents() {
   elements.filter.addEventListener('click', (event) => {
     const button = event.target.closest('[data-track]');
     if (!button) return;
+
     state.track = button.dataset.track;
+
     renderFilter();
-    if (state.selectedId && !inTrack(state.courseById.get(state.selectedId))) state.selectedId = null;
-    // 키보드 포커스도 트랙 밖이면 지움 (Enter로 트랙 밖 과목이 다시 열리지 않게)
-    if (state.focusId && !inTrack(state.courseById.get(state.focusId))) {
-      state.focusId = null;
-      showFocus(false);
+    refreshFilteredRoadmap();
+  });
+
+  // 전체 로드맵과 내 로드맵 전환
+  elements.mode.addEventListener('click', (event) => {
+    const button = event.target.closest(
+      '[data-roadmap-mode]'
+    );
+
+    if (!button || !state.personalRoadmap) {
+      return;
     }
-    select(state.selectedId);
+
+    const mode = button.dataset.roadmapMode;
+
+    if (
+      !['general', 'personal'].includes(mode) ||
+      mode === state.viewMode
+    ) {
+      return;
+    }
+
+    state.viewMode = mode;
+    state.statusFilter = 'all';
+    state.selectedId = null;
+    state.focusId = null;
+
+    refreshFilteredRoadmap();
+  });
+
+  // 이수 상태 카드 선택
+  elements.statusFilter.addEventListener('click', (event) => {
+    const button = event.target.closest(
+      '[data-status-filter]'
+    );
+
+    const personal = activePersonalRoadmap();
+
+    if (!button || !personal) {
+      return;
+    }
+
+    const status = button.dataset.statusFilter;
+
+    if (!Object.hasOwn(personal.counts, status)) {
+      return;
+    }
+
+    state.statusFilter =
+      state.statusFilter === status
+        ? 'all'
+        : status;
+
+    refreshFilteredRoadmap();
+  });
+
+  // 이수 상태 필터 초기화
+  elements.statusReset.addEventListener('click', () => {
+    if (!activePersonalRoadmap()) {
+      return;
+    }
+
+    state.statusFilter = 'all';
+
+    refreshFilteredRoadmap();
   });
 
   elements.detail.addEventListener('click', (event) => {
@@ -767,10 +953,19 @@ function bindEvents() {
       event.preventDefault();
       const items = state.cy
         .nodes('.course')
-        .filter((node) => inTrack(state.courseById.get(node.id())))
+        .filter((node) => matchesFilters(state.courseById.get(node.id())))
         .map((node) => ({ id: node.id(), ...node.position() }));
       moveFocus(nextCourseByKey(items, state.focusId, event.key));
-    } else if ((event.key === 'Enter' || event.key === ' ') && state.focusId && inTrack(state.courseById.get(state.focusId))) {
+    } else if (
+      (event.key === 'Enter' || event.key === ' ') &&
+      state.focusId &&
+      (
+        state.focusId === state.selectedId ||
+        matchesFilters(
+          state.courseById.get(state.focusId)
+        )
+      )
+    ) {
       event.preventDefault();
       select(state.selectedId === state.focusId ? null : state.focusId);
       announceFocus();
@@ -946,26 +1141,18 @@ async function loadPersonalRoadmap(requestId) {
     );
 
     state.personalRoadmap = personal;
+    state.viewMode = 'personal';
+    state.statusFilter = 'all';
 
-    const counts = personal.counts;
-
-    notice.textContent =
-    `${personal.admissionYear}학번 · ` +
-    `${state.curriculum.catalogYear}학년도 기준 교육과정 · ` +
-    `✓ 이수 완료 ${counts.completed}과목 / ` +
-    `▶ 수강 중 ${counts.in_progress}과목 / ` +
-    `+ 수강 예정 ${counts.planned}과목 / ` +
-    `· 미등록 ${counts.unregistered}과목`;
-
-    if (personal.reviewPendingCount > 0) {
-      notice.textContent +=
-        ` · 확인 필요 ${personal.reviewPendingCount}개`;
-    }
-
-    paint();
+    refreshFilteredRoadmap();
   } catch {
     state.personalRoadmap = null;
-    paint();
+    state.viewMode = 'general';
+    state.statusFilter = 'all';
+
+    refreshFilteredRoadmap();
+
+    notice.hidden = false;
 
     notice.textContent =
       '개인 수강 계획을 불러오지 못했습니다. ' +

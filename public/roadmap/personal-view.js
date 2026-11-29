@@ -84,3 +84,44 @@ export function applyPersonalNodeStates(
     }
   });
 }
+
+// 현재 보기 방식에 따라 개인 로드맵 사용 여부를 결정합니다.
+export function getActivePersonalRoadmap(
+  personalRoadmap,
+  viewMode
+) {
+  return viewMode === 'personal'
+    ? personalRoadmap ?? null
+    : null;
+}
+
+// 진로 트랙과 개인 이수 상태를 함께 검사합니다.
+export function matchesRoadmapFilters(
+  course,
+  {
+    track = 'all',
+    statusFilter = 'all',
+    personalRoadmap = null,
+  } = {}
+) {
+  if (!course) {
+    return false;
+  }
+
+  if (
+    track !== 'all' &&
+    !course.tags.includes(track)
+  ) {
+    return false;
+  }
+
+  // 일반 로드맵에서는 이수 상태 필터를 적용하지 않습니다.
+  if (!personalRoadmap || statusFilter === 'all') {
+    return true;
+  }
+
+  const courseState =
+    personalRoadmap.courseStates.get(course.id);
+
+  return courseState?.status === statusFilter;
+}
