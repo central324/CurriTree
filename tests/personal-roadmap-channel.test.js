@@ -423,3 +423,88 @@ test('페이지를 벗어나면 진행 중인 전달을 취소한다', async () 
 
   assertCleanup(browser);
 });
+
+test('커리메이커와 개인 로드맵 사이의 전체 메시지 전달 흐름을 검증한다', async () => {
+  const child = createEndpoint();
+  const opener = createEndpoint();
+
+  const maker = createBrowser({ child });
+  const roadmap = createBrowser({ opener });
+
+  const messageTypes = [];
+
+  // 커리메이커에서 로드맵으로 메시지를 전달합니다.
+  child.postMessage = (data, origin) => {
+    assert.equal(origin, ORIGIN);
+    messageTypes.push(data.type);
+
+    queueMicrotask(() => {
+      roadmap.emit('message', {
+        origin: ORIGIN,
+        source: opener,
+        data: structuredClone(data),
+      });
+    });
+  };
+
+  // 로드맵에서 커리메이커로 메시지를 전달합니다.
+  opener.postMessage = (data, origin) => {
+    assert.equal(origin, ORIGIN);
+    messageTypes.push(data.type);
+
+    queueMicrotask(() => {
+      maker.emit('message', {
+        origin: ORIGIN,
+        source: child,
+        data: structuredClone(data),
+      });
+    });
+  };
+
+  const snapshot = createSnapshot();
+
+  const sending = openPersonalRoadmap(
+    maker,
+    snapshot
+  );
+
+  const receiving = receivePersonalRoadmap(
+    roadmap,
+    REQUEST_ID,
+    curriculum
+  );
+
+  const [, personal] = await Promise.all([
+    sending,
+    receiving,
+  ]);
+
+  assert.deepEqual(messageTypes, [
+    ROADMAP_MESSAGE.READY,
+    ROADMAP_MESSAGE.SNAPSHOT,
+    ROADMAP_MESSAGE.ACK,
+  ]);
+
+  assert.equal(personal.admissionYear, 2023);
+  assert.equal(personal.curriculumId, 'ce-2023');
+
+  assert.deepEqual(
+    personal.courseStates.get('digital-logic-1'),
+    {
+      status: 'completed',
+      termId: '2026-1',
+    }
+  );
+
+  assert.deepEqual(personal.counts, {
+    completed: 1,
+    in_progress: 0,
+    planned: 0,
+    unregistered: curriculum.courses.length - 1,
+  });
+
+  assert.equal(roadmap.opener, null);
+
+  assertCleanup(maker);
+  assertCleanup(roadmap);
+});

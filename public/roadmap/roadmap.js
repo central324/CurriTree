@@ -713,12 +713,34 @@ function revealPopup(top, height, view) {
 
 // reveal: 과목 정보 팝업에서 고른 과목이 보이는 영역 밖에 있으면 가로 스크롤을 옮겨 가운데에 보여 줍니다.
 function select(courseId, { reveal = false } = {}) {
-  state.selectedId = state.courseById.has(courseId) ? courseId : null;
-  if (state.selectedId) state.focusId = state.selectedId; // 키보드로 이어서 옮겨 다닐 수 있게
+  state.selectedId = state.courseById.has(courseId)
+    ? courseId
+    : null;
+
+  if (state.selectedId) {
+    state.focusId = state.selectedId;
+  } else if (
+    state.focusId &&
+    !matchesFilters(
+      state.courseById.get(state.focusId)
+    )
+  ) {
+    state.focusId = null;
+  }
+
   paint();
-  // 과목을 화면 안으로 먼저 옮긴 뒤 팝업 자리를 고릅니다. (부드러운 스크롤이면 끝난 뒤 한 번 더 고름)
-  if (reveal && state.selectedId) revealCourse(state.selectedId);
+
+  if (reveal && state.selectedId) {
+    revealCourse(state.selectedId);
+  }
+
   renderDetail();
+
+  showFocus(
+    document.activeElement === elements.scroller
+  );
+
+  announceFocus();
 }
 
 // ---- 키보드 이동 ----
@@ -915,11 +937,6 @@ function refreshFilteredRoadmap() {
   }
 
   select(state.selectedId);
-
-  showFocus(
-    document.activeElement === elements.scroller
-  );
-  announceFocus();
 }
 
 function renderFilter() {
