@@ -125,3 +125,67 @@ export function matchesRoadmapFilters(
 
   return courseState?.status === statusFilter;
 }
+
+const PERSONAL_TERM_LABELS = {
+  1: '1학기',
+  2: '2학기',
+  S: '여름학기',
+  W: '겨울학기',
+};
+
+const STATUS_TERM_LABELS = {
+  [ROADMAP_STATUS.COMPLETED]: '이수 학기',
+  [ROADMAP_STATUS.IN_PROGRESS]: '수강 학기',
+  [ROADMAP_STATUS.PLANNED]: '예정 학기',
+};
+
+// 수강 계획의 학기 ID를 사용자에게 표시할 형식으로 변환합니다.
+export function formatPersonalTerm(termId) {
+  if (typeof termId !== 'string') {
+    return '확인 필요';
+  }
+
+  const match = /^(\d{4})-(1|2|S|W)$/.exec(termId);
+
+  if (!match) {
+    return '확인 필요';
+  }
+
+  const [, year, term] = match;
+
+  return `${year}학년도 ${PERSONAL_TERM_LABELS[term]}`;
+}
+
+// 과목 상세 정보에 표시할 개인 이수 정보를 구성합니다.
+export function getPersonalCourseDetail(
+  personalRoadmap,
+  courseId
+) {
+  const courseState =
+    personalRoadmap?.courseStates.get(courseId);
+
+  if (
+    !courseState ||
+    !Object.hasOwn(STATUS_VIEW, courseState.status)
+  ) {
+    return null;
+  }
+
+  const { status, termId } = courseState;
+  const view = STATUS_VIEW[status];
+
+  const termLabel = STATUS_TERM_LABELS[status] ?? null;
+
+  return {
+    status,
+    symbol: view.symbol,
+    statusLabel: view.label,
+    termLabel,
+    termText: termLabel
+      ? formatPersonalTerm(termId)
+      : null,
+    note: status === ROADMAP_STATUS.UNREGISTERED
+      ? '현재 수강 계획에 등록되지 않은 과목입니다.'
+      : null,
+  };
+}

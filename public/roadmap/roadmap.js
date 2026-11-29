@@ -11,6 +11,7 @@ import {
   applyPersonalNodeStates,
   getActivePersonalRoadmap,
   matchesRoadmapFilters,
+  getPersonalCourseDetail,
 } from './personal-view.js';
 
 const CYTOSCAPE_URL = 'https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.esm.min.mjs';
@@ -474,6 +475,48 @@ function courseList(ids, emptyText) {
   return `<ul class="course-detail__list">${ids.map(courseButton).join('')}</ul>`;
 }
 
+// 개인 로드맵에서만 과목별 이수 정보를 표시합니다.
+function renderPersonalCourseInfo(courseId) {
+  const personal = getPersonalCourseDetail(
+    activePersonalRoadmap(),
+    courseId
+  );
+
+  if (!personal) {
+    return '';
+  }
+
+  const termHtml = personal.termLabel
+    ? `<p class="course-detail__personal-term">
+        ${escapeHtml(personal.termLabel)}:
+        ${escapeHtml(personal.termText)}
+      </p>`
+    : '';
+
+  const noteHtml = personal.note
+    ? `<p class="course-detail__personal-note">
+        ${escapeHtml(personal.note)}
+      </p>`
+    : '';
+
+  return `
+    <section
+      class="course-detail__personal"
+      data-status="${escapeHtml(personal.status)}"
+      aria-label="개인 이수 정보"
+    >
+      <h3 class="course-detail__personal-status">
+        <span aria-hidden="true">
+          ${escapeHtml(personal.symbol)}
+        </span>
+        ${escapeHtml(personal.statusLabel)}
+      </h3>
+      ${termHtml}
+      ${noteHtml}
+    </section>
+  `;
+}
+
 function renderDetail() {
   const course = state.courseById.get(state.selectedId);
   if (!course) {
@@ -508,9 +551,10 @@ function renderDetail() {
       <button type="button" class="button button--quiet course-detail__clear" data-action="clear">닫기</button>
     </header>
     <p class="course-detail__meta">
-      ${escapeHtml(course.credits)}학점 · 권장 학기 ${escapeHtml(course.recommendedTerm ?? '확인 필요')} · 개설 ${offered}
+      ${activePersonalRoadmap() ? '교육과정 기준 ' : ''}${escapeHtml(course.credits)}학점 · 권장 학기 ${escapeHtml(course.recommendedTerm ?? '확인 필요')} · 개설 ${offered}
     </p>
     <p class="course-detail__tracks">진로 트랙 · ${tags}</p>
+    ${renderPersonalCourseInfo(course.id)}
     <dl class="course-detail__relations">
       <dt>필수 선수</dt><dd>${hardHtml}</dd>
       <dt>권장 선행</dt><dd>${courseList(course.recommendedPreviousIds, '없음')}</dd>
@@ -692,14 +736,53 @@ function showFocus(visible) {
   if (visible && state.focusId) state.cy.getElementById(state.focusId).addClass('is-focused');
 }
 
-// 스크린 리더에 지금 과목을 알려 줍니다. 예: "컴퓨터구조, 3학년 1학기, 전공필수. Enter 키로 과목 정보 열기"
+// 현재 선택한 과목과 개인 이수 정보를 스크린 리더에 전달합니다.
 function announceFocus() {
   const course = state.courseById.get(state.focusId);
-  if (!course) return;
-  const [year, term] = String(course.recommendedTerm ?? '').split('-');
-  const when = year ? `${year}학년${term ? ` ${term}학기` : ''}` : '학기 확인 필요';
-  const action = state.selectedId === course.id ? '과목 정보 열림. Enter 키로 닫기' : 'Enter 키로 과목 정보 열기';
-  elements.announce.textContent = `${course.name}, ${when}, ${CATEGORY_LABELS[course.category] ?? course.category}. ${action}`;
+
+  if (!course) {
+    elements.announce.textContent = '';
+    return;
+  }
+
+  const [year, term] = String(
+    course.recommendedTerm ?? ''
+  ).split('-');
+
+  const when = year
+    ? `${year}학년${term ? ` ${term}학기` : ''}`
+    : '학기 확인 필요';
+
+  const category =
+    CATEGORY_LABELS[course.category] ?? course.category;
+
+  const personal = getPersonalCourseDetail(
+    activePersonalRoadmap(),
+    course.id
+  );
+
+  const parts = [
+    course.name,
+    `권장 학기 ${when}`,
+    category,
+  ];
+
+  if (personal) {
+    parts.push(personal.statusLabel);
+
+    if (personal.termLabel) {
+      parts.push(
+        `${personal.termLabel} ${personal.termText}`
+      );
+    }
+  }
+
+  const action = state.selectedId === course.id
+    ? '과목 정보 열림. Enter 키로 닫기'
+    : 'Enter 키로 과목 정보 열기';
+
+  elements.announce.textContent =
+    `${parts.join(', ')}. ${action}`;
 }
 
 // 고른 과목이 화면 밖이면 보이게 옮깁니다. (가로: 그래프 스크롤, 세로: 페이지 스크롤)
@@ -836,6 +919,7 @@ function refreshFilteredRoadmap() {
   showFocus(
     document.activeElement === elements.scroller
   );
+  announceFocus();
 }
 
 function renderFilter() {
@@ -861,11 +945,23 @@ function bindEvents() {
 
   elements.filter.addEventListener('click', (event) => {
     const button = event.target.closest('[data-track]');
-    if (!button) return;
+
+    if (!button) {
+      return;
+    }
 
     state.track = button.dataset.track;
 
-    renderFilter();
+    // 기존 버튼을 유지하면서 선택 상태만 갱신합니다.
+    for (const item of elements.filter.querySelectorAll(
+      '[data-track]'
+    )) {
+      item.setAttribute(
+        'aria-pressed',
+        String(item.dataset.track === state.track)
+      );
+    }
+
     refreshFilteredRoadmap();
   });
 
@@ -971,7 +1067,10 @@ function bindEvents() {
       announceFocus();
     }
   });
-  scroller.addEventListener('focus', () => showFocus(true));
+  scroller.addEventListener('focus', () => {
+    showFocus(true);
+    announceFocus();
+  });
   scroller.addEventListener('blur', () => showFocus(false));
 
   // 창 높이만 바뀌어도(너비가 같아 그래프는 그대로) 팝업이 화면 밖에 걸리지 않게 자리를 다시 고릅니다.

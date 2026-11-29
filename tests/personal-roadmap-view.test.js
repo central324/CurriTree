@@ -6,6 +6,8 @@ import {
   applyPersonalNodeStates,
   getActivePersonalRoadmap,
   matchesRoadmapFilters,
+  formatPersonalTerm,
+  getPersonalCourseDetail,
 } from '../public/roadmap/personal-view.js';
 
 import {
@@ -488,4 +490,180 @@ test('존재하지 않는 과목은 필터링 대상에서 제외한다', () => 
     matchesRoadmapFilters(undefined),
     false
   );
+});
+
+test('정규 학기와 계절학기 ID를 사용자 표시 형식으로 변환한다', () => {
+  const cases = [
+    ['2026-1', '2026학년도 1학기'],
+    ['2026-2', '2026학년도 2학기'],
+    ['2026-S', '2026학년도 여름학기'],
+    ['2026-W', '2026학년도 겨울학기'],
+  ];
+
+  for (const [termId, expected] of cases) {
+    assert.equal(
+      formatPersonalTerm(termId),
+      expected
+    );
+  }
+});
+
+test('잘못된 학기 형식은 확인 필요로 표시한다', () => {
+  const invalidTerms = [
+    null,
+    undefined,
+    '',
+    '2026-3',
+    '2026',
+    '2026-01',
+    2026,
+  ];
+
+  for (const termId of invalidTerms) {
+    assert.equal(
+      formatPersonalTerm(termId),
+      '확인 필요'
+    );
+  }
+});
+
+test('이수 완료 과목의 개인 상세 정보와 실제 이수 학기를 반환한다', () => {
+  const result = getPersonalCourseDetail(
+    createPersonalRoadmap(),
+    'digital-logic-1'
+  );
+
+  assert.deepEqual(result, {
+    status: 'completed',
+    symbol: '✓',
+    statusLabel: '이수 완료',
+    termLabel: '이수 학기',
+    termText: '2026학년도 1학기',
+    note: null,
+  });
+});
+
+test('수강 중 과목의 개인 상세 정보와 수강 학기를 반환한다', () => {
+  const result = getPersonalCourseDetail(
+    createPersonalRoadmap(),
+    'data-structure-design'
+  );
+
+  assert.deepEqual(result, {
+    status: 'in_progress',
+    symbol: '▶',
+    statusLabel: '수강 중',
+    termLabel: '수강 학기',
+    termText: '2026학년도 2학기',
+    note: null,
+  });
+});
+
+test('수강 예정 과목의 개인 상세 정보와 예정 학기를 반환한다', () => {
+  const result = getPersonalCourseDetail(
+    createPersonalRoadmap(),
+    'computer-architecture'
+  );
+
+  assert.deepEqual(result, {
+    status: 'planned',
+    symbol: '+',
+    statusLabel: '수강 예정',
+    termLabel: '예정 학기',
+    termText: '2027학년도 1학기',
+    note: null,
+  });
+});
+
+test('미등록 과목에는 학기를 표시하지 않고 미등록 의미를 안내한다', () => {
+  const result = getPersonalCourseDetail(
+    createPersonalRoadmap(),
+    'operating-systems'
+  );
+
+  assert.deepEqual(result, {
+    status: 'unregistered',
+    symbol: '·',
+    statusLabel: '미등록',
+    termLabel: null,
+    termText: null,
+    note: '현재 수강 계획에 등록되지 않은 과목입니다.',
+  });
+});
+
+test('일반 로드맵에서는 개인 과목 상세 정보를 반환하지 않는다', () => {
+  const personal = createPersonalRoadmap();
+
+  const active = getActivePersonalRoadmap(
+    personal,
+    'general'
+  );
+
+  assert.equal(
+    getPersonalCourseDetail(
+      active,
+      'digital-logic-1'
+    ),
+    null
+  );
+});
+
+test('개인 로드맵으로 다시 전환하면 기존 상세 정보를 복원한다', () => {
+  const personal = createPersonalRoadmap();
+
+  const before = getPersonalCourseDetail(
+    personal,
+    'digital-logic-1'
+  );
+
+  const general = getActivePersonalRoadmap(
+    personal,
+    'general'
+  );
+
+  assert.equal(
+    getPersonalCourseDetail(
+      general,
+      'digital-logic-1'
+    ),
+    null
+  );
+
+  const restored = getActivePersonalRoadmap(
+    personal,
+    'personal'
+  );
+
+  assert.deepEqual(
+    getPersonalCourseDetail(
+      restored,
+      'digital-logic-1'
+    ),
+    before
+  );
+});
+
+test('존재하지 않는 과목의 개인 상세 정보는 반환하지 않는다', () => {
+  assert.equal(
+    getPersonalCourseDetail(
+      createPersonalRoadmap(),
+      'unknown-course'
+    ),
+    null
+  );
+});
+
+test('개인 상세 정보를 생성해도 원본 이수내역을 변경하지 않는다', () => {
+  const personal = createPersonalRoadmap();
+  const original = structuredClone(personal);
+
+  const result = getPersonalCourseDetail(
+    personal,
+    'digital-logic-1'
+  );
+
+  result.termText = '2030학년도 1학기';
+  result.statusLabel = '변경';
+
+  assert.deepEqual(personal, original);
 });
