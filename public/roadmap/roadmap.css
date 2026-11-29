@@ -99,6 +99,48 @@
   background: var(--color-accent-soft);
 }
 
+/* 개인 로드맵에서는 전공필수 여부를 테두리로 구분합니다. */
+.major-map__legend.is-personal .legend-node {
+  background: var(--color-surface);
+}
+
+/* 일반 로드맵에서는 개인 이수 상태 범례를 숨깁니다. */
+.major-map__legend li[hidden] {
+  display: none;
+}
+
+/* 개인 이수 상태 범례 */
+.legend-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.legend-status--completed {
+  background: var(--color-roadmap-completed);
+}
+
+.legend-status--in-progress {
+  background: var(--color-roadmap-in-progress);
+}
+
+.legend-status--planned {
+  background: var(--color-roadmap-planned);
+}
+
+.legend-status--unregistered {
+  background: var(--color-surface);
+}
+
 /* 그래프 창: 화면 너비 전체를 학년 섹션 4개로 나눠 씀. 높이는 과목 수만큼 늘어나고 페이지를 위아래로 스크롤.
    창이 아주 좁을 때만 가로 스크롤 (확대·끌기 없음) */
 .major-map__scroller {

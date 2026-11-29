@@ -45,10 +45,57 @@
 
       <!-- 로드맵 창: 범례는 그래프 위에 겹쳐 두고, 과목 정보는 과목을 고르면 강조된 경로를 가리지 않는 자리에 팝업으로 뜹니다. -->
       <div class="major-map__stage" id="roadmap-stage">
-        <ul class="major-map__legend" id="roadmap-legend" aria-label="범례">
-          <li><span class="legend-line legend-line--hard"></span>필수 선수</li>
-          <li><span class="legend-line legend-line--recommended"></span>권장 선행 (과목을 고르면 표시)</li>
-          <li><span class="legend-node"></span>전공필수</li>
+        <ul
+          class="major-map__legend"
+          id="roadmap-legend"
+          aria-label="로드맵 범례"
+        >
+          <li>
+            <span class="legend-line legend-line--hard"></span>
+            필수 선수
+          </li>
+
+          <li>
+            <span class="legend-line legend-line--recommended"></span>
+            권장 선행 (과목을 고르면 표시)
+          </li>
+
+          <li>
+            <span class="legend-node"></span>
+            <span id="required-legend-label">전공필수</span>
+          </li>
+
+          <li data-personal-legend hidden>
+            <span
+              class="legend-status legend-status--completed"
+              aria-hidden="true"
+            >✓</span>
+            이수 완료
+          </li>
+
+          <li data-personal-legend hidden>
+            <span
+              class="legend-status legend-status--in-progress"
+              aria-hidden="true"
+            >▶</span>
+            수강 중
+          </li>
+
+          <li data-personal-legend hidden>
+            <span
+              class="legend-status legend-status--planned"
+              aria-hidden="true"
+            >+</span>
+            수강 예정
+          </li>
+
+          <li data-personal-legend hidden>
+            <span
+              class="legend-status legend-status--unregistered"
+              aria-hidden="true"
+            >·</span>
+            미등록
+          </li>
         </ul>
 
         <div class="major-map__scroller" id="roadmap-scroller" tabindex="0" aria-label="로드맵 그래프. 방향키로 과목을 옮겨 다니고 Enter 키로 과목 정보를 엽니다." aria-describedby="roadmap-announce">

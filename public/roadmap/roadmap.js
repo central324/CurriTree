@@ -7,6 +7,9 @@ import { fitColumns, isEdgeShown, nextCourseByKey, SECTION_PADDING } from '/road
 import {
   receivePersonalRoadmap,
 } from './personal-channel.js';
+import {
+  applyPersonalNodeStates,
+} from './personal-view.js';
 
 const CYTOSCAPE_URL = 'https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.esm.min.mjs';
 const DEPARTMENT_ID = 'ce';
@@ -73,6 +76,9 @@ function readTokens() {
     accentSoft: token('--color-accent-soft'),
     accentInk: token('--color-accent-ink'),
     error: token('--color-error'),
+    roadmapCompleted: token('--color-roadmap-completed'),
+    roadmapInProgress: token('--color-roadmap-in-progress'),
+    roadmapPlanned: token('--color-roadmap-planned'),
     font: token('--font-sans').replace(/['"]/g, ''), // Cytoscape는 따옴표 있는 글꼴 이름을 받지 않음
   };
 }
@@ -196,6 +202,53 @@ function graphStyle(color) {
       style: { 'background-color': color.accent, 'border-color': color.accent, color: color.accentInk, 'border-width': 2 },
     },
     { selector: 'node.is-related', style: { 'border-color': color.accent, 'border-width': 3, opacity: 1 } },
+    // 개인 로드맵의 이수 상태는 배경색과 기호로 구분합니다.
+    {
+      selector: 'node.course.personal-completed',
+      style: {
+        'background-color': color.roadmapCompleted,
+        color: color.ink,
+      },
+    },
+    {
+      selector: 'node.course.personal-in-progress',
+      style: {
+        'background-color': color.roadmapInProgress,
+        color: color.ink,
+      },
+    },
+    {
+      selector: 'node.course.personal-planned',
+      style: {
+        'background-color': color.roadmapPlanned,
+        color: color.ink,
+      },
+    },
+    {
+      selector: 'node.course.personal-unregistered',
+      style: {
+        'background-color': color.surface,
+        color: color.ink,
+      },
+    },
+
+    // 상태 기호가 추가되므로 글자 크기를 조금 줄입니다.
+    {
+      selector: 'node.course.is-personal',
+      style: {
+        'font-size': 15,
+      },
+    },
+
+    // 개인 로드맵에서는 과목 선택 시에도 이수 상태의 배경색을 유지합니다.
+    {
+      selector: 'node.course.is-personal.is-selected',
+      style: {
+        'border-color': color.accent,
+        'border-width': 4,
+        opacity: 1,
+      },
+    },
     // 키보드로 옮겨 다닐 때 지금 과목 표시 (상자 바깥 테두리)
     {
       selector: 'node.is-focused',
@@ -250,13 +303,24 @@ function buildElements(curriculum, positions) {
   }
 
   for (const course of curriculum.courses) {
-    const { x, y, year, wholeYear } = positions.courses.get(course.id);
+    const {
+      x,
+      y,
+      year,
+      wholeYear,
+    } = positions.courses.get(course.id);
+
+    const baseLabel = wholeYear
+      ? `${course.name}\n(학기 미지정)`
+      : course.name;
+
     nodes.push({
       group: 'nodes',
       classes: 'course',
       data: {
         id: course.id,
-        label: wholeYear ? `${course.name}\n(학기 미지정)` : course.name,
+        label: baseLabel,
+        baseLabel,
         category: course.category,
         parent: parentOf(year),
         w: positions.dims.nodeWidth,
@@ -307,11 +371,44 @@ function inTrack(course) {
   return state.track === 'all' || course.tags.includes(state.track);
 }
 
+// 현재 로드맵 유형에 맞게 범례를 갱신합니다.
+function renderRoadmapLegend() {
+  const isPersonal = state.personalRoadmap !== null;
+
+  elements.legend.classList.toggle(
+    'is-personal',
+    isPersonal
+  );
+
+  const personalItems = elements.legend.querySelectorAll(
+    '[data-personal-legend]'
+  );
+
+  for (const item of personalItems) {
+    item.hidden = !isPersonal;
+  }
+
+  const requiredLabel = document.getElementById(
+    'required-legend-label'
+  );
+
+  requiredLabel.textContent = isPersonal
+    ? '전공필수 (굵은 테두리&굵은 글씨)'
+    : '전공필수';
+}
+
 // 트랙 필터와 선택 과목에 맞춰 노드·화살표 강조를 다시 칠합니다.
 function paint() {
   const { cy, selectedId } = state;
+  renderRoadmapLegend();
+
   cy.batch(() => {
     cy.elements().removeClass('is-faded is-selected is-related is-path is-hidden');
+
+    applyPersonalNodeStates(
+      cy,
+      state.personalRoadmap
+    );
 
     if (!selectedId) {
       cy.nodes('.course').forEach((node) => {
@@ -853,12 +950,12 @@ async function loadPersonalRoadmap(requestId) {
     const counts = personal.counts;
 
     notice.textContent =
-      `${personal.admissionYear}학번 · ` +
-      `${state.curriculum.catalogYear}학년도 기준 교육과정 · ` +
-      `이수 완료 ${counts.completed}과목 / ` +
-      `수강 중 ${counts.in_progress}과목 / ` +
-      `수강 예정 ${counts.planned}과목 / ` +
-      `미등록 ${counts.unregistered}과목`;
+    `${personal.admissionYear}학번 · ` +
+    `${state.curriculum.catalogYear}학년도 기준 교육과정 · ` +
+    `✓ 이수 완료 ${counts.completed}과목 / ` +
+    `▶ 수강 중 ${counts.in_progress}과목 / ` +
+    `+ 수강 예정 ${counts.planned}과목 / ` +
+    `· 미등록 ${counts.unregistered}과목`;
 
     if (personal.reviewPendingCount > 0) {
       notice.textContent +=
@@ -868,6 +965,7 @@ async function loadPersonalRoadmap(requestId) {
     paint();
   } catch {
     state.personalRoadmap = null;
+    paint();
 
     notice.textContent =
       '개인 수강 계획을 불러오지 못했습니다. ' +

@@ -30,6 +30,10 @@
   --color-ok: #2e7d4f; /* 충족 */
   --color-warn: #a86411; /* 주의 */
   --color-error: #b3392e; /* 미충족, 오류 */
+  /* 개인 로드맵 이수 상태 */
+  --color-roadmap-completed: #dcecdf;
+  --color-roadmap-in-progress: #e0eaf5;
+  --color-roadmap-planned: #f6ead4;
 
   --font-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo',
     'Malgun Gothic', sans-serif;
