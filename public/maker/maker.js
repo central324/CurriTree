@@ -21,6 +21,13 @@ import {
 import {
   renderDegreeProgressView,
 } from './degree-progress-view.js';
+import {
+  createRoadmapSnapshot,
+} from '../roadmap/personal-transfer.js';
+
+import {
+  openPersonalRoadmap,
+} from '../roadmap/personal-channel.js';
 
 
 const admissionScope = document.getElementById(
@@ -146,6 +153,10 @@ function renderAdmissionScope() {
   }
 
   validateButton.disabled = !supported || !currentPlan;
+
+  personalRoadmapButton.disabled =
+    !openingPersonalRoadmap &&
+    (!supported || !currentPlan);
 
   if (!curriculum) {
     admissionScope.textContent =
@@ -1337,6 +1348,16 @@ applyCreditsButton.addEventListener("click", async () => {
 
 const validateButton = document.getElementById("validate-button");
 const validationResult = document.getElementById("validation-result");
+const personalRoadmapButton = document.getElementById(
+  "personal-roadmap-button"
+);
+
+const personalRoadmapFeedback = document.getElementById(
+  "personal-roadmap-feedback"
+);
+
+let openingPersonalRoadmap = false;
+let roadmapAbortController = null;
 
 // 검증 항목을 한국어로 표시
 const CHECK_NAMES = {
@@ -1610,6 +1631,63 @@ async function removeRecordedCourse(status, courseId) {
 
   showFeedback(`${courseName} 과목이 삭제되었습니다.`);
 }
+
+// 현재 수강 계획을 개인 로드맵에 전달합니다.
+personalRoadmapButton.addEventListener("click", async () => {
+  if (openingPersonalRoadmap) {
+    roadmapAbortController?.abort();
+    return;
+  }
+
+  if (
+    !currentPlan ||
+    !currentCurriculum ||
+    !isAdmissionSupported()
+  ) {
+    personalRoadmapFeedback.textContent =
+      "교육과정과 입학년도를 먼저 확인해주세요.";
+    return;
+  }
+
+  openingPersonalRoadmap = true;
+  roadmapAbortController = new AbortController();
+
+  personalRoadmapButton.disabled = false;
+  personalRoadmapButton.textContent = "로드맵 연결 취소";
+
+  personalRoadmapFeedback.textContent =
+    "개인 전공 로드맵을 불러오는 중입니다.";
+
+  try {
+    const snapshot = createRoadmapSnapshot({
+      plan: currentPlan,
+      curriculum: currentCurriculum,
+      admissionYear: admissionYearInput.value,
+    });
+
+    await openPersonalRoadmap(
+      window,
+      snapshot,
+      undefined,
+      roadmapAbortController.signal
+    );
+
+    personalRoadmapFeedback.textContent =
+      "개인 전공 로드맵에 수강 계획을 전달했습니다.";
+  } catch (error) {
+    personalRoadmapFeedback.textContent =
+      `로드맵 안내: ${error.message}`;
+  } finally {
+    openingPersonalRoadmap = false;
+    roadmapAbortController = null;
+
+    personalRoadmapButton.textContent =
+      "내 전공 로드맵 보기 (새 탭)";
+
+    personalRoadmapButton.disabled =
+      !currentPlan || !isAdmissionSupported();
+  }
+});
 
 // 페이지 초기 진입 시 입학년도 확인 전 기능 사용을 제한합니다.
 renderAdmissionScope();
