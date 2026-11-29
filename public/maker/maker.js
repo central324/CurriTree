@@ -1665,7 +1665,7 @@ personalRoadmapButton.addEventListener("click", async () => {
       "개인 전공 로드맵에 수강 계획을 전달했습니다.";
   } catch (error) {
     personalRoadmapFeedback.textContent =
-      `로드맵 연결 실패: ${error.message}`;
+      `로드맵 안내: ${error.message}`;
   } finally {
     openingPersonalRoadmap = false;
 

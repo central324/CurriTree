@@ -7,143 +7,50 @@ import {
 } from './personal-transfer.js';
 
 const TRANSFER_TIMEOUT = 30000;
+const CHANNEL_PREFIX = 'curritree:personal-roadmap:v2:';
 
-// 커리메이커에서 새 로드맵 탭을 열고 수강 계획을 전달합니다.
-export function openPersonalRoadmap(
-  browser,
-  snapshot,
-  timeoutMs = TRANSFER_TIMEOUT
-) {
-  return new Promise((resolve, reject) => {
-    const origin = browser.location.origin;
-    const requestId = browser.crypto.randomUUID();
-
-    const url = new URL('/roadmap/', origin);
-    url.hash = `personal=${requestId}`;
-
-    const child = browser.open(url.href, '_blank');
-
-    if (!child) {
-      reject(new Error(
-        '팝업이 차단되었습니다. 팝업 허용 후 다시 시도해주세요.'
-      ));
-      return;
-    }
-
-    let sent = false;
-    let finished = false;
-    let timer;
-
-    function finish(error) {
-      if (finished) return;
-      finished = true;
-
-      browser.clearTimeout(timer);
-      browser.removeEventListener('message', onMessage);
-      browser.removeEventListener('pagehide', onPageHide);
-
-      if (error) {
-        reject(error);
-      } else {
-        resolve();
-      }
-    }
-
-    function matches(event, type) {
-      return isRoadmapMessage(event, {
-        origin,
-        source: child,
-        requestId,
-        type,
-      });
-    }
-
-    function onMessage(event) {
-      if (finished) return;
-
-      // 수신 준비가 완료된 뒤 한 번만 데이터를 전달합니다.
-      if (!sent && matches(event, ROADMAP_MESSAGE.READY)) {
-        sent = true;
-
-        try {
-          child.postMessage(
-            createRoadmapMessage(
-              ROADMAP_MESSAGE.SNAPSHOT,
-              requestId,
-              snapshot
-            ),
-            origin
-          );
-        } catch {
-          finish(new Error(
-            '개인 로드맵 데이터를 전달하지 못했습니다.'
-          ));
-        }
-
-        return;
-      }
-
-      if (sent && matches(event, ROADMAP_MESSAGE.ACK)) {
-        finish();
-        return;
-      }
-
-      if (matches(event, ROADMAP_MESSAGE.REJECT)) {
-        finish(new Error(
-          '개인 로드맵에서 데이터를 적용하지 못했습니다.'
-        ));
-      }
-    }
-
-    function onPageHide() {
-      finish(new Error('개인 로드맵 전달이 취소되었습니다.'));
-    }
-
-    browser.addEventListener('message', onMessage);
-    browser.addEventListener('pagehide', onPageHide);
-
-    timer = browser.setTimeout(() => {
-      finish(new Error(
-        '로드맵 연결 시간이 초과되었습니다. 다시 시도해주세요.'
-      ));
-    }, timeoutMs);
-  });
+function getChannelName(requestId) {
+  return `${CHANNEL_PREFIX}${requestId}`;
 }
 
-// 개인 로드맵에서 커리메이커의 수강 계획을 수신합니다.
-export function receivePersonalRoadmap(
+// 송신과 수신에 공통으로 사용하는 일회성 통신 처리
+function runChannel(
   browser,
-  requestId,
-  curriculum,
-  timeoutMs = TRANSFER_TIMEOUT
+  {
+    requestId,
+    expiresAt,
+    onStart,
+    onMessage,
+    timeoutError,
+  }
 ) {
   return new Promise((resolve, reject) => {
     const origin = browser.location.origin;
-    const opener = browser.opener;
 
-    if (!opener || !isValidRoadmapRequestId(requestId)) {
-      reject(new Error(
-        '개인 로드맵 연결 정보를 확인할 수 없습니다.'
-      ));
-      return;
-    }
-
-    let finished = false;
+    let channel;
     let timer;
+    let finished = false;
 
     function finish(error, result) {
       if (finished) return;
       finished = true;
 
-      browser.clearTimeout(timer);
-      browser.removeEventListener('message', onMessage);
-      browser.removeEventListener('pagehide', onPageHide);
+      if (timer !== undefined) {
+        browser.clearTimeout(timer);
+      }
 
-      // 일회성 전달이 끝나면 부모 창과의 연결을 해제합니다.
-      try {
-        browser.opener = null;
-      } catch {
-        // 연결 해제에 실패해도 전달 결과는 유지합니다.
+      browser.removeEventListener(
+        'pagehide',
+        onPageHide
+      );
+
+      if (channel) {
+        channel.removeEventListener(
+          'message',
+          handleMessage
+        );
+
+        channel.close();
       }
 
       if (error) {
@@ -153,22 +60,218 @@ export function receivePersonalRoadmap(
       }
     }
 
-    function send(type) {
-      opener.postMessage(
-        createRoadmapMessage(type, requestId),
-        origin
+    function send(type, snapshot) {
+      if (browser.Date.now() >= expiresAt) {
+        throw timeoutError();
+      }
+
+      channel.postMessage(
+        createRoadmapMessage(
+          type,
+          requestId,
+          expiresAt,
+          snapshot
+        )
       );
     }
 
-    function onMessage(event) {
+    function matches(event, type) {
+      return isRoadmapMessage(event, {
+        origin,
+        requestId,
+        expiresAt,
+        type,
+      });
+    }
+
+    function handleMessage(event) {
       if (finished) return;
 
-      if (!isRoadmapMessage(event, {
-        origin,
-        source: opener,
-        requestId,
-        type: ROADMAP_MESSAGE.SNAPSHOT,
-      })) {
+      // 타이머 실행이 지연되어도 만료된 메시지는 처리하지 않습니다.
+      if (browser.Date.now() >= expiresAt) {
+        finish(timeoutError());
+        return;
+      }
+
+      try {
+        onMessage(event, {
+          send,
+          matches,
+          finish,
+        });
+      } catch (error) {
+        finish(error);
+      }
+    }
+
+    function onPageHide() {
+      finish(new Error(
+        '개인 로드맵 연결이 취소되었습니다.'
+      ));
+    }
+
+    try {
+      if (browser.Date.now() >= expiresAt) {
+        throw timeoutError();
+      }
+
+      if (
+        typeof browser.BroadcastChannel !== 'function'
+      ) {
+        throw new Error(
+          '현재 브라우저는 개인 로드맵 연결을 지원하지 않습니다.'
+        );
+      }
+
+      channel = new browser.BroadcastChannel(
+        getChannelName(requestId)
+      );
+
+      channel.addEventListener(
+        'message',
+        handleMessage
+      );
+
+      browser.addEventListener(
+        'pagehide',
+        onPageHide
+      );
+
+      timer = browser.setTimeout(() => {
+        finish(timeoutError());
+      }, Math.max(
+        0,
+        expiresAt - browser.Date.now()
+      ));
+
+      onStart({ send });
+    } catch (error) {
+      finish(error);
+    }
+  });
+}
+
+// 커리메이커에서 개인 로드맵 탭을 엽니다.
+export async function openPersonalRoadmap(
+  browser,
+  snapshot,
+  timeoutMs = TRANSFER_TIMEOUT
+) {
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs <= 0 ||
+    timeoutMs > TRANSFER_TIMEOUT
+  ) {
+    throw new TypeError(
+      '로드맵 연결 제한 시간이 올바르지 않습니다.'
+    );
+  }
+
+  const origin = browser.location.origin;
+  const requestId = browser.crypto.randomUUID();
+  const expiresAt = browser.Date.now() + timeoutMs;
+
+  const url = new URL('/roadmap/', origin);
+
+  url.hash = new URLSearchParams({
+    personal: requestId,
+    expires: String(expiresAt),
+  }).toString();
+
+  let sent = false;
+
+  return runChannel(browser, {
+    requestId,
+    expiresAt,
+
+    timeoutError() {
+      return new Error(
+        sent
+          ? '전달 완료 여부를 확인하지 못했습니다. 열린 로드맵을 확인해주세요.'
+          : '로드맵 연결 시간이 초과되었습니다. 팝업 허용 여부를 확인하고 다시 시도해주세요.'
+      );
+    },
+
+    onStart() {
+      // noopener 사용 시 정상적으로 열려도 null을 반환할 수 있습니다.
+      browser.open(
+        url.href,
+        '_blank',
+        'noopener,noreferrer'
+      );
+    },
+
+    onMessage(event, { send, matches, finish }) {
+      if (
+        !sent &&
+        matches(event, ROADMAP_MESSAGE.READY)
+      ) {
+        send(ROADMAP_MESSAGE.SNAPSHOT, snapshot);
+        sent = true;
+        return;
+      }
+
+      if (
+        sent &&
+        matches(event, ROADMAP_MESSAGE.ACK)
+      ) {
+        finish();
+        return;
+      }
+
+      if (
+        sent &&
+        matches(event, ROADMAP_MESSAGE.REJECT)
+      ) {
+        finish(new Error(
+          '개인 로드맵에서 데이터를 적용하지 못했습니다.'
+        ));
+      }
+    },
+  });
+}
+
+// 개인 로드맵에서 커리메이커의 스냅샷을 수신합니다.
+export async function receivePersonalRoadmap(
+  browser,
+  requestId,
+  curriculum,
+  expiresAt
+) {
+  const now = browser.Date.now();
+
+  if (
+    !isValidRoadmapRequestId(requestId) ||
+    !Number.isSafeInteger(expiresAt) ||
+    expiresAt <= now ||
+    expiresAt > now + TRANSFER_TIMEOUT
+  ) {
+    throw new Error(
+      '개인 로드맵 연결 정보가 잘못되었거나 만료되었습니다.'
+    );
+  }
+
+  return runChannel(browser, {
+    requestId,
+    expiresAt,
+
+    timeoutError() {
+      return new Error(
+        '개인 로드맵 연결이 만료되었습니다.'
+      );
+    },
+
+    onStart({ send }) {
+      send(ROADMAP_MESSAGE.READY);
+    },
+
+    onMessage(event, { send, matches, finish }) {
+      if (
+        !matches(
+          event,
+          ROADMAP_MESSAGE.SNAPSHOT
+        )
+      ) {
         return;
       }
 
@@ -178,37 +281,21 @@ export function receivePersonalRoadmap(
           curriculum
         );
 
+        // 검증이 끝난 시점에도 연결이 유효해야 합니다.
         send(ROADMAP_MESSAGE.ACK);
+
         finish(null, result);
       } catch (error) {
         try {
-          send(ROADMAP_MESSAGE.REJECT);
+          if (browser.Date.now() < expiresAt) {
+            send(ROADMAP_MESSAGE.REJECT);
+          }
         } catch {
-          // 부모 창이 닫혔더라도 일반 로드맵으로 전환합니다.
+          // 오류 응답을 보내지 못해도 수신을 종료합니다.
         }
 
         finish(error);
       }
-    }
-
-    function onPageHide() {
-      finish(new Error('개인 로드맵 수신이 취소되었습니다.'));
-    }
-
-    // 준비 완료 메시지를 보내기 전에 수신 이벤트를 등록합니다.
-    browser.addEventListener('message', onMessage);
-    browser.addEventListener('pagehide', onPageHide);
-
-    timer = browser.setTimeout(() => {
-      finish(new Error(
-        '수강 계획을 전달받지 못했습니다.'
-      ));
-    }, timeoutMs);
-
-    try {
-      send(ROADMAP_MESSAGE.READY);
-    } catch (error) {
-      finish(error);
-    }
+    },
   });
 }

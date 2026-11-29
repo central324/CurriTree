@@ -331,6 +331,8 @@ test('빈 계획도 개인 로드맵으로 전달할 수 있다', () => {
   });
 });
 
+const EXPIRES_AT = 1796000030000;
+
 test('UUID 형식의 요청 ID만 허용한다', () => {
   assert.equal(
     isValidRoadmapRequestId(REQUEST_ID),
@@ -345,41 +347,40 @@ test('UUID 형식의 요청 ID만 허용한다', () => {
   }
 });
 
-test('READY, SNAPSHOT, ACK 메시지를 생성한다', () => {
-  const snapshot = createSnapshot();
+test('메시지에 요청 ID와 공통 만료 시각을 포함한다', () => {
+  for (const type of [
+    ROADMAP_MESSAGE.READY,
+    ROADMAP_MESSAGE.ACK,
+    ROADMAP_MESSAGE.REJECT,
+  ]) {
+    assert.deepEqual(
+      createRoadmapMessage(
+        type,
+        REQUEST_ID,
+        EXPIRES_AT
+      ),
+      {
+        type,
+        requestId: REQUEST_ID,
+        expiresAt: EXPIRES_AT,
+      }
+    );
+  }
 
-  assert.deepEqual(
-    createRoadmapMessage(
-      ROADMAP_MESSAGE.READY,
-      REQUEST_ID
-    ),
-    {
-      type: ROADMAP_MESSAGE.READY,
-      requestId: REQUEST_ID,
-    }
-  );
+  const snapshot = createSnapshot();
 
   assert.deepEqual(
     createRoadmapMessage(
       ROADMAP_MESSAGE.SNAPSHOT,
       REQUEST_ID,
+      EXPIRES_AT,
       snapshot
     ),
     {
       type: ROADMAP_MESSAGE.SNAPSHOT,
       requestId: REQUEST_ID,
+      expiresAt: EXPIRES_AT,
       snapshot,
-    }
-  );
-
-  assert.deepEqual(
-    createRoadmapMessage(
-      ROADMAP_MESSAGE.ACK,
-      REQUEST_ID
-    ),
-    {
-      type: ROADMAP_MESSAGE.ACK,
-      requestId: REQUEST_ID,
     }
   );
 });
@@ -388,7 +389,8 @@ test('잘못된 메시지 종류와 요청 ID를 거부한다', () => {
   assert.throws(
     () => createRoadmapMessage(
       'unknown-message',
-      REQUEST_ID
+      REQUEST_ID,
+      EXPIRES_AT
     ),
     TypeError
   );
@@ -396,66 +398,99 @@ test('잘못된 메시지 종류와 요청 ID를 거부한다', () => {
   assert.throws(
     () => createRoadmapMessage(
       ROADMAP_MESSAGE.READY,
-      'invalid'
+      'invalid',
+      EXPIRES_AT
     ),
     TypeError
   );
+});
+
+test('잘못된 만료 시각과 누락된 스냅샷을 거부한다', () => {
+  for (const expiresAt of [
+    null,
+    undefined,
+    -1,
+    0,
+    1.5,
+    '1796000030000',
+    Infinity,
+  ]) {
+    assert.throws(
+      () => createRoadmapMessage(
+        ROADMAP_MESSAGE.READY,
+        REQUEST_ID,
+        expiresAt
+      ),
+      TypeError
+    );
+  }
 
   assert.throws(
     () => createRoadmapMessage(
       ROADMAP_MESSAGE.SNAPSHOT,
-      REQUEST_ID
+      REQUEST_ID,
+      EXPIRES_AT
     ),
     TypeError
   );
 });
 
-test('현재 요청의 동일 출처 메시지를 허용한다', () => {
-  const source = {};
-
-  const event = {
+function createExpectedMessage() {
+  return {
     origin: ORIGIN,
-    source,
+    requestId: REQUEST_ID,
+    expiresAt: EXPIRES_AT,
+    type: ROADMAP_MESSAGE.READY,
+  };
+}
+
+function createReadyEvent() {
+  return {
+    origin: ORIGIN,
     data: createRoadmapMessage(
       ROADMAP_MESSAGE.READY,
-      REQUEST_ID
+      REQUEST_ID,
+      EXPIRES_AT
     ),
   };
+}
 
+test('현재 요청의 동일 출처 메시지를 허용한다', () => {
   assert.equal(
-    isRoadmapMessage(event, {
-      origin: ORIGIN,
-      source,
-      requestId: REQUEST_ID,
-      type: ROADMAP_MESSAGE.READY,
-    }),
+    isRoadmapMessage(
+      createReadyEvent(),
+      createExpectedMessage()
+    ),
     true
   );
 });
 
-test('다른 출처나 다른 창의 메시지를 거부한다', () => {
-  const source = {};
-
-  const expected = {
-    origin: ORIGIN,
-    source,
-    requestId: REQUEST_ID,
-    type: ROADMAP_MESSAGE.READY,
-  };
-
+test('다른 출처의 메시지를 거부한다', () => {
   const event = {
-    origin: ORIGIN,
-    source,
-    data: createRoadmapMessage(
-      ROADMAP_MESSAGE.READY,
-      REQUEST_ID
-    ),
+    ...createReadyEvent(),
+    origin: 'https://other.example',
   };
+
+  assert.equal(
+    isRoadmapMessage(
+      event,
+      createExpectedMessage()
+    ),
+    false
+  );
+});
+
+test('다른 요청 ID와 메시지 종류를 거부한다', () => {
+  const event = createReadyEvent();
+  const expected = createExpectedMessage();
 
   assert.equal(
     isRoadmapMessage({
       ...event,
-      origin: 'https://other.example',
+      data: {
+        ...event.data,
+        requestId: OTHER_REQUEST_ID,
+      },
     }, expected),
     false
   );
@@ -463,81 +498,49 @@ test('다른 출처나 다른 창의 메시지를 거부한다', () => {
   assert.equal(
     isRoadmapMessage({
       ...event,
-      source: {},
+      data: {
+        ...event.data,
+        type: ROADMAP_MESSAGE.ACK,
+      },
     }, expected),
     false
   );
 });
 
-test('이전 요청 ID와 예상하지 않은 메시지 종류를 거부한다', () => {
-  const source = {};
-
-  const expected = {
-    origin: ORIGIN,
-    source,
-    requestId: REQUEST_ID,
-    type: ROADMAP_MESSAGE.READY,
-  };
-
-  const event = {
-    origin: ORIGIN,
-    source,
-    data: createRoadmapMessage(
-      ROADMAP_MESSAGE.READY,
-      OTHER_REQUEST_ID
-    ),
-  };
-
-  assert.equal(
-    isRoadmapMessage(event, expected),
-    false
-  );
+test('요청의 만료 시각과 일치하지 않는 메시지를 거부한다', () => {
+  const event = createReadyEvent();
 
   assert.equal(
     isRoadmapMessage({
       ...event,
-      data: createRoadmapMessage(
-        ROADMAP_MESSAGE.ACK,
-        REQUEST_ID
-      ),
-    }, expected),
+      data: {
+        ...event.data,
+        expiresAt: EXPIRES_AT + 1000,
+      },
+    }, createExpectedMessage()),
     false
   );
 });
 
-test('손상된 메시지 및 송신 창이 없는 메시지를 거부한다', () => {
-  const source = {};
-
-  const expected = {
-    origin: ORIGIN,
-    source,
-    requestId: REQUEST_ID,
-    type: ROADMAP_MESSAGE.READY,
-  };
-
-  for (const data of [null, [], '', 123, {}]) {
+test('손상된 메시지와 기존 v1 메시지를 거부한다', () => {
+  for (const data of [
+    null,
+    [],
+    '',
+    123,
+    {},
+    {
+      type: 'curritree:roadmap-ready:v1',
+      requestId: REQUEST_ID,
+      expiresAt: EXPIRES_AT,
+    },
+  ]) {
     assert.equal(
       isRoadmapMessage({
         origin: ORIGIN,
-        source,
         data,
-      }, expected),
+      }, createExpectedMessage()),
       false
     );
   }
-
-  assert.equal(
-    isRoadmapMessage({
-      origin: ORIGIN,
-      source: null,
-      data: createRoadmapMessage(
-        ROADMAP_MESSAGE.READY,
-        REQUEST_ID
-      ),
-    }, {
-      ...expected,
-      source: null,
-    }),
-    false
-  );
 });

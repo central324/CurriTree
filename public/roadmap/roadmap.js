@@ -1246,14 +1246,15 @@ async function loadCurriculum() {
   return body;
 }
 
-async function loadPersonalRoadmap(requestId) {
+async function loadPersonalRoadmap(requestId, expiresAt) {
   const notice = elements.personalNotice;
 
   try {
     const personal = await receivePersonalRoadmap(
       window,
       requestId,
-      state.curriculum
+      state.curriculum,
+      expiresAt
     );
 
     state.personalRoadmap = personal;
@@ -1283,6 +1284,7 @@ async function start() {
   );
 
   const requestId = params.get('personal');
+  const expiresAt = Number(params.get('expires'));
 
   // 전달 요청 ID는 새로고침 시 재사용하지 않습니다.
   if (requestId !== null) {
@@ -1346,7 +1348,7 @@ async function start() {
 
   // 개인 로드맵 요청인 경우에만 수강 계획을 수신합니다.
   if (requestId !== null) {
-    await loadPersonalRoadmap(requestId);
+    await loadPersonalRoadmap(requestId, expiresAt);
   }
 }
 

@@ -11,10 +11,10 @@ import {
 } from '../../shared/roadmap/personal.js';
 
 export const ROADMAP_MESSAGE = Object.freeze({
-  READY: 'curritree:roadmap-ready:v1',
-  SNAPSHOT: 'curritree:roadmap-snapshot:v1',
-  ACK: 'curritree:roadmap-ack:v1',
-  REJECT: 'curritree:roadmap-reject:v1',
+  READY: 'curritree:roadmap-ready:v2',
+  SNAPSHOT: 'curritree:roadmap-snapshot:v2',
+  ACK: 'curritree:roadmap-ack:v2',
+  REJECT: 'curritree:roadmap-reject:v2',
 });
 
 const REQUEST_ID_PATTERN =
@@ -141,11 +141,14 @@ export function readRoadmapSnapshot(snapshot, curriculum) {
 export function createRoadmapMessage(
   type,
   requestId,
+  expiresAt,
   snapshot
 ) {
   if (
     !Object.values(ROADMAP_MESSAGE).includes(type) ||
-    !isValidRoadmapRequestId(requestId)
+    !isValidRoadmapRequestId(requestId) ||
+    !Number.isSafeInteger(expiresAt) ||
+    expiresAt <= 0
   ) {
     throw new TypeError(
       '개인 로드맵 메시지 형식이 올바르지 않습니다.'
@@ -155,6 +158,7 @@ export function createRoadmapMessage(
   const message = {
     type,
     requestId,
+    expiresAt,
   };
 
   if (type === ROADMAP_MESSAGE.SNAPSHOT) {
@@ -170,10 +174,10 @@ export function createRoadmapMessage(
   return message;
 }
 
-// 현재 요청에 해당하는 동일 출처의 메시지만 허용합니다.
+// 동일 출처에서 현재 요청과 일치하는 메시지만 허용합니다.
 export function isRoadmapMessage(
   event,
-  { origin, source, requestId, type }
+  { origin, requestId, expiresAt, type }
 ) {
   if (
     !event ||
@@ -181,17 +185,15 @@ export function isRoadmapMessage(
     !origin ||
     origin === 'null' ||
     origin === '*' ||
-    !source ||
     !isValidRoadmapRequestId(requestId) ||
+    !Number.isSafeInteger(expiresAt) ||
+    expiresAt <= 0 ||
     !Object.values(ROADMAP_MESSAGE).includes(type)
   ) {
     return false;
   }
 
-  if (
-    event.origin !== origin ||
-    event.source !== source
-  ) {
+  if (event.origin !== origin) {
     return false;
   }
 
@@ -200,6 +202,7 @@ export function isRoadmapMessage(
   return (
     isObject(data) &&
     data.type === type &&
-    data.requestId === requestId
+    data.requestId === requestId &&
+    data.expiresAt === expiresAt
   );
 }
