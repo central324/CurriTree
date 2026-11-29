@@ -51,7 +51,6 @@ const elements = {
   personalPanel: document.getElementById('personal-roadmap-panel'),
   statusFilter: document.getElementById('roadmap-status-filter'),
   statusReset: document.getElementById('roadmap-status-reset'),
-  filterResult: document.getElementById('roadmap-filter-result'),
   reviewWarning: document.getElementById('roadmap-review-warning'),
 };
 
@@ -410,14 +409,6 @@ function renderRoadmapLegend() {
   for (const item of personalItems) {
     item.hidden = !isPersonal;
   }
-
-  const requiredLabel = document.getElementById(
-    'required-legend-label'
-  );
-
-  requiredLabel.textContent = isPersonal
-    ? '전공필수 (굵은 테두리&굵은 글씨)'
-    : '전공필수';
 }
 
 // 트랙 필터와 선택 과목에 맞춰 노드·화살표 강조를 다시 칠합니다.
@@ -894,16 +885,6 @@ function renderPersonalControls() {
     'aria-pressed',
     String(state.statusFilter === 'all')
   );
-
-  const total = state.curriculum.courses.length;
-
-  const matchingCount = state.curriculum.courses.filter(
-    matchesFilters
-  ).length;
-
-  elements.filterResult.textContent =
-    `전체 ${total}과목 중 현재 필터에 해당하는 과목: ` +
-    `${matchingCount}과목`;
 
   elements.reviewWarning.hidden =
     personal.reviewPendingCount === 0;
