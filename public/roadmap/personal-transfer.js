@@ -14,6 +14,7 @@ export const ROADMAP_MESSAGE = Object.freeze({
   READY: 'curritree:roadmap-ready:v1',
   SNAPSHOT: 'curritree:roadmap-snapshot:v1',
   ACK: 'curritree:roadmap-ack:v1',
+  REJECT: 'curritree:roadmap-reject:v1',
 });
 
 const REQUEST_ID_PATTERN =

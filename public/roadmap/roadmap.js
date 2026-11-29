@@ -4,6 +4,9 @@ import { escapeHtml, formatOfferedTerms } from '/roadmap/html.js';
 import { choosePopupPosition, isBetter } from '/roadmap/popup-position.js';
 import { computePositions, countColumns, routeEdges } from '/roadmap/positions.js';
 import { fitColumns, isEdgeShown, nextCourseByKey, SECTION_PADDING } from '/roadmap/view-rules.js';
+import {
+  receivePersonalRoadmap,
+} from './personal-channel.js';
 
 const CYTOSCAPE_URL = 'https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.esm.min.mjs';
 const DEPARTMENT_ID = 'ce';
@@ -36,9 +39,19 @@ const elements = {
   status: document.getElementById('roadmap-status'),
   detail: document.getElementById('course-detail'),
   announce: document.getElementById('roadmap-announce'),
+  personalNotice: document.getElementById('personal-roadmap-notice'),
 };
 
-const state = { curriculum: null, courseById: new Map(), graph: null, cy: null, track: 'all', selectedId: null, focusId: null };
+const state = {
+  curriculum: null,
+  courseById: new Map(),
+  graph: null,
+  cy: null,
+  track: 'all',
+  selectedId: null,
+  focusId: null,
+  personalRoadmap: null,
+};
 
 function showStatus(message) {
   elements.status.hidden = false;
@@ -825,22 +838,96 @@ async function loadCurriculum() {
   return body;
 }
 
+async function loadPersonalRoadmap(requestId) {
+  const notice = elements.personalNotice;
+
+  try {
+    const personal = await receivePersonalRoadmap(
+      window,
+      requestId,
+      state.curriculum
+    );
+
+    state.personalRoadmap = personal;
+
+    const counts = personal.counts;
+
+    notice.textContent =
+      `${personal.admissionYear}학번 · ` +
+      `${state.curriculum.catalogYear}학년도 기준 교육과정 · ` +
+      `이수 완료 ${counts.completed}과목 / ` +
+      `수강 중 ${counts.in_progress}과목 / ` +
+      `수강 예정 ${counts.planned}과목 / ` +
+      `미등록 ${counts.unregistered}과목`;
+
+    if (personal.reviewPendingCount > 0) {
+      notice.textContent +=
+        ` · 확인 필요 ${personal.reviewPendingCount}개`;
+    }
+
+    paint();
+  } catch {
+    state.personalRoadmap = null;
+
+    notice.textContent =
+      '개인 수강 계획을 불러오지 못했습니다. ' +
+      '일반 로드맵을 표시합니다. ' +
+      '커리메이커에서 다시 열어주세요.';
+  }
+}
+
 async function start() {
+  const params = new URLSearchParams(
+    window.location.hash.slice(1)
+  );
+
+  const requestId = params.get('personal');
+
+  // 전달 요청 ID는 새로고침 시 재사용하지 않습니다.
+  if (requestId !== null) {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + window.location.search
+    );
+
+    elements.personalNotice.hidden = false;
+    elements.personalNotice.textContent =
+      '개인 수강 계획을 불러오는 중입니다.';
+  }
+
   let cytoscape;
   let curriculum;
+
   try {
-    [{ default: cytoscape }, curriculum] = await Promise.all([import(CYTOSCAPE_URL), loadCurriculum()]);
+    [{ default: cytoscape }, curriculum] = await Promise.all([
+      import(CYTOSCAPE_URL),
+      loadCurriculum(),
+    ]);
   } catch (error) {
-    showStatus(`로드맵을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요. (${error.message})`);
+    showStatus(
+      `로드맵을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요. (${error.message})`
+    );
+
+    if (requestId !== null) {
+      elements.personalNotice.textContent =
+        '개인 로드맵을 불러오지 못했습니다.';
+    }
+
     return;
   }
 
   state.curriculum = curriculum;
-  state.courseById = new Map(curriculum.courses.map((course) => [course.id, course]));
+  state.courseById = new Map(
+    curriculum.courses.map(
+      (course) => [course.id, course]
+    )
+  );
+
   state.graph = buildCourseGraph(curriculum.courses);
 
-
   elements.status.hidden = true;
+
   state.cy = cytoscape({
     container: elements.graph,
     style: graphStyle(readTokens()),
@@ -855,6 +942,11 @@ async function start() {
   bindEvents();
   layoutGraph();
   paint();
+
+  // 개인 로드맵 요청인 경우에만 수강 계획을 수신합니다.
+  if (requestId !== null) {
+    await loadPersonalRoadmap(requestId);
+  }
 }
 
 start();
