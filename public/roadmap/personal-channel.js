@@ -22,6 +22,8 @@ function runChannel(
     onStart,
     onMessage,
     timeoutError,
+    signal,
+    abortError,
   }
 ) {
   return new Promise((resolve, reject) => {
@@ -34,6 +36,8 @@ function runChannel(
     function finish(error, result) {
       if (finished) return;
       finished = true;
+
+      signal?.removeEventListener('abort', onAbort);
 
       if (timer !== undefined) {
         browser.clearTimeout(timer);
@@ -104,6 +108,10 @@ function runChannel(
       }
     }
 
+    function onAbort() {
+      finish(abortError());
+    }
+
     function onPageHide() {
       finish(new Error(
         '개인 로드맵 연결이 취소되었습니다.'
@@ -111,6 +119,9 @@ function runChannel(
     }
 
     try {
+      if (signal?.aborted) {
+        throw abortError();
+      }
       if (browser.Date.now() >= expiresAt) {
         throw timeoutError();
       }
@@ -144,6 +155,10 @@ function runChannel(
         expiresAt - browser.Date.now()
       ));
 
+      signal?.addEventListener('abort', onAbort, {
+        once: true,
+      });
+
       onStart({ send });
     } catch (error) {
       finish(error);
@@ -155,7 +170,8 @@ function runChannel(
 export async function openPersonalRoadmap(
   browser,
   snapshot,
-  timeoutMs = TRANSFER_TIMEOUT
+  timeoutMs = TRANSFER_TIMEOUT,
+  signal
 ) {
   if (
     !Number.isSafeInteger(timeoutMs) ||
@@ -183,6 +199,15 @@ export async function openPersonalRoadmap(
   return runChannel(browser, {
     requestId,
     expiresAt,
+    signal,
+
+    abortError() {
+      return new Error(
+        sent
+          ? '연결 대기를 취소했습니다. 이미 열린 로드맵을 확인해주세요.'
+          : '로드맵 연결을 취소했습니다. 다시 시도할 수 있습니다.'
+      );
+    },
 
     timeoutError() {
       return new Error(

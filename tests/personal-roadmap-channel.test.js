@@ -153,9 +153,14 @@ function createEnvironment() {
         listeners.get(type)?.delete(handler);
       },
 
-      setTimeout(handler) {
+      setTimeout(handler, delay = 0) {
         const id = ++nextTimerId;
-        timers.set(id, handler);
+
+        timers.set(id, {
+          handler,
+          dueAt: clock.now + delay,
+        });
+
         return id;
       },
 
@@ -171,14 +176,19 @@ function createEnvironment() {
         }
       },
 
-      expire() {
-        clock.now = EXPIRES_AT;
+      advanceTo(time) {
+        clock.now = Math.max(clock.now, time);
 
-        for (const handler of [
-          ...timers.values(),
-        ]) {
-          handler();
+        for (const [id, timer] of [...timers.entries()]) {
+          if (timer.dueAt <= clock.now && timers.has(id)) {
+            timers.delete(id);
+            timer.handler();
+          }
         }
+      },
+
+      expire() {
+        this.advanceTo(EXPIRES_AT);
       },
 
       timerCount() {
@@ -664,6 +674,89 @@ test('새 탭 열기에 실패하면 생성한 채널을 정리한다', async ()
     ),
     /탭 열기 오류/
   );
+
+  assert.equal(env.channels[0].closed, true);
+  assertCleanup(maker);
+});
+
+test('연결을 취소한 뒤 새로운 요청으로 다시 시도할 수 있다', async () => {
+  const env = createEnvironment();
+  const maker = env.createBrowser();
+  const controller = new AbortController();
+
+  const pending = openPersonalRoadmap(
+    maker,
+    createSnapshot(),
+    undefined,
+    controller.signal
+  );
+
+  const rejected = assert.rejects(
+    pending,
+    /연결을 취소했습니다/
+  );
+
+  controller.abort();
+
+  await rejected;
+
+  assert.equal(env.channels[0].closed, true);
+  assertCleanup(maker);
+
+  maker.crypto.randomUUID = () => OTHER_REQUEST_ID;
+
+  const retry = openPersonalRoadmap(
+    maker,
+    createSnapshot()
+  );
+
+  assert.notEqual(
+    env.channels[0].name,
+    env.channels[1].name
+  );
+
+  emitMessage(
+    env.channels[1],
+    ROADMAP_MESSAGE.READY,
+    undefined,
+    { requestId: OTHER_REQUEST_ID }
+  );
+
+  emitMessage(
+    env.channels[1],
+    ROADMAP_MESSAGE.ACK,
+    undefined,
+    { requestId: OTHER_REQUEST_ID }
+  );
+
+  await retry;
+
+  assert.equal(env.channels[1].closed, true);
+  assertCleanup(maker);
+});
+
+test('만료 시각 직전까지 연결을 유지하고 만료 시 종료한다', async () => {
+  const env = createEnvironment();
+  const maker = env.createBrowser();
+
+  const pending = openPersonalRoadmap(
+    maker,
+    createSnapshot()
+  );
+
+  const rejected = assert.rejects(
+    pending,
+    /연결 시간이 초과/
+  );
+
+  maker.advanceTo(EXPIRES_AT - 1);
+
+  assert.equal(maker.timerCount(), 1);
+  assert.equal(env.channels[0].closed, false);
+
+  maker.advanceTo(EXPIRES_AT);
+
+  await rejected;
 
   assert.equal(env.channels[0].closed, true);
   assertCleanup(maker);
