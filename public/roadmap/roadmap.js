@@ -1248,7 +1248,7 @@ function layoutGraph() {
     layout = render(available - (box.w - available));
     box = cy.elements().boundingBox();
   }
-  const width = Math.max(scroller.clientWidth, Math.ceil(box.w + padding * 2));
+  const width = Math.max(scroller.clientWidth, Math.ceil(box.w + padding * 2 - 1)); // 소수점 올림 때문에 1px 가로 스크롤이 생기지 않게
   graph.style.width = `${width}px`;
   graph.style.height = `${Math.ceil(box.h + GRAPH_PADDING_TOP + GRAPH_PADDING)}px`;
 
