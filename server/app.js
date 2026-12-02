@@ -160,6 +160,18 @@ export function createApp({ curriculumDir = defaultCurriculumDir, logger = conso
   // 화면과 서버가 함께 쓰는 순수 함수 (예: /shared/curriculum/graph.js)
   app.use('/shared', express.static(sharedDirectory));
 
+  // 브라우저가 자동으로 요청하는 /favicon.ico
+  app.get('/favicon.ico', (_request, response) => response.redirect(301, '/favicon.svg'));
+
+  // 없는 페이지 안내 (API 주소는 제외)
+  app.use((request, response, next) => {
+    const isPage = request.method === 'GET' || request.method === 'HEAD';
+    const isApi = request.path === '/api' || request.path.startsWith('/api/');
+    if (!isPage || isApi || !request.accepts('html')) return next();
+
+    response.status(404).sendFile('404.html', { root: publicDirectory });
+  });
+
   // 공통 오류 처리
   app.use((error, _request, response, _next) => {
     if (error.type === 'entity.parse.failed') {
