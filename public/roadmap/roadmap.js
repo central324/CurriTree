@@ -3,7 +3,7 @@ import { buildCourseGraph, findFollowUps, findPrerequisites } from '/shared/curr
 import { escapeHtml, formatOfferedTerms } from '/roadmap/html.js';
 import { choosePopupPosition, isBetter } from '/roadmap/popup-position.js';
 import { computePositions, countColumns, routeEdges } from '/roadmap/positions.js';
-import { fitColumns, isEdgeShown, nextCourseByKey, SECTION_PADDING } from '/roadmap/view-rules.js';
+import { activeSection, COMPACT_QUERY, fitColumns, fitCompactColumns, isEdgeShown, nextCourseByKey, SECTION_PADDING } from '/roadmap/view-rules.js';
 import {
   receivePersonalRoadmap,
 } from './personal-channel.js';
@@ -40,6 +40,7 @@ const elements = {
   filter: document.getElementById('track-filter'),
   stage: document.getElementById('roadmap-stage'),
   legend: document.getElementById('roadmap-legend'),
+  years: document.getElementById('roadmap-years'),
   scroller: document.getElementById('roadmap-scroller'),
   graph: document.getElementById('roadmap-graph'),
   status: document.getElementById('roadmap-status'),
@@ -60,6 +61,7 @@ const state = {
   graph: null,
   cy: null,
   track: 'all',
+  sectionLefts: [], // 학년 섹션을 왼쪽에 맞춰 보여 주는 스크롤 위치
   selectedId: null,
   focusId: null,
   personalRoadmap: null,
@@ -96,6 +98,7 @@ function readTokens() {
 
 // 동작 줄이기를 켠 사용자에게는 애니메이션 없이 바로 바뀌게 합니다.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const compact = window.matchMedia(COMPACT_QUERY); // 휴대폰 화면
 const HIGHLIGHT_MS = 320; // 과목을 눌렀을 때 강조가 자연스럽게 바뀌는 시간 (Cytoscape는 밀리초 단위)
 
 function graphStyle(color) {
@@ -574,6 +577,7 @@ function openDetail() {
   clearTimeout(closeTimer);
   const wasOpen = !detail.hidden && detail.classList.contains('is-open');
   detail.hidden = false;
+  elements.stage.classList.add('is-detail-open');
 
   if (wasOpen) {
     movePopup();
@@ -600,6 +604,7 @@ function closeDetail() {
   if (detail.hidden) return;
   holdPageHeight(); // 팝업이 사라져 페이지가 짧아져도 화면이 갑자기 끌려 올라가지 않게
   detail.classList.remove('is-open');
+  elements.stage.classList.remove('is-detail-open');
   clearTimeout(closeTimer);
   const hide = () => {
     if (!detail.classList.contains('is-open')) {
@@ -655,6 +660,12 @@ function placeDetail({ reveal = true } = {}) {
   if (detail.hidden || !state.selectedId) return;
 
   const node = state.cy.getElementById(state.selectedId);
+  if (compact.matches) {
+    // 휴대폰: 화면 아래에 붙는 창이라 자리를 계산하지 않고, 고른 과목이 창에 가리지 않게만 스크롤합니다.
+    Object.assign(detail.style, { width: '', left: '', top: '' });
+    if (reveal) revealAboveSheet(node);
+    return;
+  }
   const center = node.renderedPosition();
   const anchor = {
     x: center.x + scroller.offsetLeft + scroller.clientLeft - scroller.scrollLeft,
@@ -663,7 +674,7 @@ function placeDetail({ reveal = true } = {}) {
   // 로드맵이 세로로 길어 페이지를 스크롤합니다. 팝업은 "고른 과목과 함께 한 화면에 들어오는 높이" 안에서 자리를 고르고,
   // 그중 강조된 선을 가리지 않는 곳 → 지금 화면에 다 보이는 곳 → 과목에 가까운 곳 순서로 고릅니다.
   const stageTop = elements.stage.getBoundingClientRect().top;
-  const topbar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-height')) || 0;
+  const topbar = topbarHeight();
   const view = { top: topbar + 12 - stageTop, bottom: window.innerHeight - 12 - stageTop };
   const usable = view.bottom - view.top;
   const nodeBox = node.renderedBoundingBox({ includeLabels: false });
@@ -694,6 +705,23 @@ function placeDetail({ reveal = true } = {}) {
   detail.style.left = `${left}px`;
   detail.style.top = `${top}px`;
   if (reveal) revealPopup(top, height, view);
+}
+
+// 휴대폰: 고른 과목이 학년 바로가기 아래 ~ 과목 정보 창 위에 보이도록 필요한 만큼만 스크롤합니다.
+function revealAboveSheet(node) {
+  const box = node.renderedBoundingBox({ includeLabels: false });
+  const graphTop = elements.graph.getBoundingClientRect().top;
+  const viewTop = topbarHeight() + elements.years.offsetHeight + 12;
+  const viewBottom = window.innerHeight - elements.detail.offsetHeight - 12;
+  const [top, bottom] = [graphTop + box.y1, graphTop + box.y2];
+  let shift = 0;
+  if (top < viewTop) shift = top - viewTop;
+  else if (bottom > viewBottom) shift = Math.min(bottom - viewBottom, top - viewTop);
+  if (shift !== 0) window.scrollBy({ top: shift, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+}
+
+function topbarHeight() {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-height')) || 0;
 }
 
 // 고른 자리가 화면 위·아래로 조금 벗어나면, 팝업이 다 보일 만큼만 페이지를 스크롤합니다. (고른 과목도 같이 보이는 범위에서 고름)
@@ -938,6 +966,9 @@ function bindEvents() {
   state.cy.on('tap', (event) => {
     if (event.target === state.cy) select(null);
   });
+  // Cytoscape는 끌기 기능을 꺼도 손가락 이동(touchmove)의 기본 동작을 막아 휴대폰에서 스크롤이 안 됩니다.
+  // Cytoscape(window에서 듣고 있음)까지 전달하지 않아 브라우저 스크롤을 살립니다. 누르기(tap)는 그대로 동작합니다.
+  elements.graph.addEventListener('touchmove', (event) => event.stopPropagation(), { passive: true });
   state.cy.on('mouseover', 'node.course', () => elements.graph.classList.add('is-pointer'));
   state.cy.on('mouseout', 'node.course', () => elements.graph.classList.remove('is-pointer'));
 
@@ -1036,8 +1067,14 @@ function bindEvents() {
   // 가로로 스크롤하면 강조된 경로의 화면 위치가 바뀌므로, 스크롤이 멈추면 팝업 자리를 다시 고릅니다.
   let scrollTimer;
   elements.scroller.addEventListener('scroll', () => {
+    paintYears();
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => movePopup({ reveal: false }), 120);
+  });
+
+  elements.years.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-section]');
+    if (button) scrollGraphTo(state.sectionLefts[Number(button.dataset.section)]);
   });
 
   // 키보드: 로드맵 그래프에 포커스가 있을 때 방향키로 과목을 옮겨 다니고 Enter·Space로 과목 정보를 엽니다.
@@ -1078,7 +1115,7 @@ function bindEvents() {
     if (window.innerHeight === lastHeight) return;
     lastHeight = window.innerHeight;
     clearTimeout(heightTimer);
-    heightTimer = setTimeout(movePopup, 150);
+    heightTimer = setTimeout(() => movePopup({ reveal: !compact.matches }), 150); // 휴대폰은 주소창이 접힐 때도 높이가 바뀌므로 스크롤하지 않음
   });
 
   document.addEventListener('keydown', (event) => {
@@ -1153,7 +1190,7 @@ function holdPageHeight() {
 function naturalPageHeight() {
   const { detail } = elements;
   const pageBottom = document.querySelector('.major-map').getBoundingClientRect().bottom + window.scrollY;
-  if (detail.hidden) return pageBottom;
+  if (detail.hidden || compact.matches) return pageBottom; // 휴대폰의 과목 정보 창은 화면에 고정됨
   const stageTop = elements.stage.getBoundingClientRect().top + window.scrollY;
   return Math.max(pageBottom, stageTop + parseFloat(detail.style.top) + detail.offsetHeight + 24);
 }
@@ -1184,6 +1221,7 @@ function releasePageHeight(delay) {
 // - 창이 너무 좁으면 섹션을 줄이지 않고 가로 스크롤
 // 사용자가 확대·축소하거나 끌어서 옮기는 기능은 끕니다.
 const GRAPH_PADDING = 24;
+const COMPACT_GRAPH_PADDING = 8;
 const GRAPH_PADDING_TOP = 24; // 학년 제목은 섹션 상자 위에 붙으므로 boundingBox에 이미 포함됨
 
 function layoutGraph() {
@@ -1191,8 +1229,9 @@ function layoutGraph() {
   const { scroller, graph } = elements;
   const courses = state.curriculum.courses;
 
+  const padding = compact.matches ? COMPACT_GRAPH_PADDING : GRAPH_PADDING;
   const render = (available) => {
-    const fit = fitColumns(available, countColumns(courses));
+    const fit = (compact.matches ? fitCompactColumns : fitColumns)(available, countColumns(courses));
     const layout = computePositions(courses, { nodeWidth: fit.nodeWidth, columnWidth: fit.columnWidth });
     cy.batch(() => {
       cy.elements().remove();
@@ -1202,14 +1241,14 @@ function layoutGraph() {
   };
 
   // 바깥 섹션 옆 통로로 지나가는 화살표만큼 넘치면, 그만큼 줄여 한 번 더 맞춤 (가로 스크롤이 생기지 않게)
-  const available = scroller.clientWidth - GRAPH_PADDING * 2;
+  const available = scroller.clientWidth - padding * 2;
   let layout = render(available);
   let box = cy.elements().boundingBox();
-  if (box.w > available + 0.5) {
+  if (!compact.matches && box.w > available + 0.5) {
     layout = render(available - (box.w - available));
     box = cy.elements().boundingBox();
   }
-  const width = Math.max(scroller.clientWidth, Math.ceil(box.w + GRAPH_PADDING * 2));
+  const width = Math.max(scroller.clientWidth, Math.ceil(box.w + padding * 2));
   graph.style.width = `${width}px`;
   graph.style.height = `${Math.ceil(box.h + GRAPH_PADDING_TOP + GRAPH_PADDING)}px`;
 
@@ -1218,6 +1257,23 @@ function layoutGraph() {
   cy.pan({ x: (width - box.w) / 2 - box.x1, y: GRAPH_PADDING_TOP - box.y1 });
   state.layout = layout;
   state.layoutWidth = scroller.clientWidth;
+  renderYears(padding);
+}
+
+// ---- 휴대폰: 학년 바로가기 ----
+function renderYears(padding) {
+  const { cy, layout } = state;
+  state.sectionLefts = layout.years.map((year) => Math.max(0, cy.getElementById(year.id).renderedBoundingBox({ includeLabels: false }).x1 - padding));
+  elements.years.innerHTML = layout.years
+    .map((year, index) => `<button type="button" class="chip" data-section="${index}" aria-pressed="false">${escapeHtml(year.label)}</button>`)
+    .join('');
+  paintYears();
+}
+
+function paintYears() {
+  const { scroller, years } = elements;
+  const active = activeSection(state.sectionLefts, scroller.scrollLeft, scroller.scrollWidth - scroller.clientWidth);
+  [...years.children].forEach((button, index) => button.setAttribute('aria-pressed', String(index === active)));
 }
 
 async function loadCurriculum() {

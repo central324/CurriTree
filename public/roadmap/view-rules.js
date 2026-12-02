@@ -7,6 +7,26 @@ export const MIN_COLUMN_GAP = 72; // 섹션 사이 빈칸 (화살표가 지나�
 export const MAX_COLUMN_GAP = 160;
 export const SECTION_PADDING = 16; // 학년 섹션 상자 안쪽 여백 (양옆)
 
+// 휴대폰 화면: 학년 섹션 하나를 크게 보여 주고, 다음 섹션이 살짝 보이게 해 옆으로 더 있다는 것을 알립니다.
+export const COMPACT_QUERY = '(max-width: 700px)'; // roadmap.css의 휴대폰 규칙과 같은 값
+export const COMPACT_MIN_NODE_WIDTH = 180;
+export const COMPACT_PEEK = 8 + SECTION_PADDING * 2; // 오른쪽에 살짝 보이는 다음 섹션 너비
+
+export function fitCompactColumns(availableWidth, columnCount) {
+  const count = Math.max(1, columnCount);
+  const room = availableWidth - SECTION_PADDING * 2 - (MIN_COLUMN_GAP - SECTION_PADDING * 2) - COMPACT_PEEK;
+  const nodeWidth = Math.min(MAX_NODE_WIDTH, Math.max(COMPACT_MIN_NODE_WIDTH, room));
+  const columnWidth = nodeWidth + MIN_COLUMN_GAP;
+  return { nodeWidth, columnWidth, width: columnWidth * (count - 1) + nodeWidth + SECTION_PADDING * 2 };
+}
+
+// 지금 보고 있는 학년 섹션 번호. lefts: 섹션마다 왼쪽에 맞춰 보여 주는 스크롤 위치
+export function activeSection(lefts, scrollLeft, maxScroll) {
+  if (lefts.length === 0) return -1;
+  if (maxScroll > 0 && scrollLeft >= maxScroll - 1) return lefts.length - 1;
+  return lefts.reduce((best, left, index) => (Math.abs(left - scrollLeft) < Math.abs(lefts[best] - scrollLeft) ? index : best), 0);
+}
+
 /**
  * availableWidth: 그래프를 그릴 수 있는 너비(px), columnCount: 학년 섹션 수
  * 반환: { nodeWidth, columnWidth, width }

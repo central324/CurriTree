@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import {
+  activeSection,
+  COMPACT_MIN_NODE_WIDTH,
+  COMPACT_QUERY,
   fitColumns,
+  fitCompactColumns,
   isEdgeShown,
   MAX_COLUMN_GAP,
   MAX_NODE_WIDTH,
@@ -34,6 +39,37 @@ describe('학년 섹션 크기 (fitColumns)', () => {
     const fit = fitColumns(800, 1);
     assert.ok(Number.isFinite(fit.columnWidth));
     assert.equal(fitColumns(800, 0).nodeWidth, fit.nodeWidth);
+  });
+});
+
+describe('휴대폰 로드맵', () => {
+  it('360~430px에서 학년 섹션 하나가 다 보이고 다음 섹션도 일부 보인다', () => {
+    for (const available of [312, 327, 382]) {
+      const { nodeWidth, columnWidth } = fitCompactColumns(available, 5);
+      assert.ok(nodeWidth + 32 <= available, `${available}: 섹션 하나가 다 보여야 함`);
+      assert.ok(columnWidth < available, `${available}: 다음 섹션이 보여야 함`);
+    }
+  });
+
+  it('과목 상자 너비는 최소·최대값을 지킨다', () => {
+    assert.equal(fitCompactColumns(100, 5).nodeWidth, COMPACT_MIN_NODE_WIDTH);
+    assert.equal(fitCompactColumns(2000, 5).nodeWidth, MAX_NODE_WIDTH);
+    assert.ok(Number.isFinite(fitCompactColumns(300, 0).width));
+  });
+
+  it('화면 왼쪽에 가장 가까운 섹션을 고르고, 끝까지 밀면 마지막 섹션이다', () => {
+    const lefts = [0, 300, 600, 900];
+    assert.equal(activeSection(lefts, 0, 850), 0);
+    assert.equal(activeSection(lefts, 170, 850), 1);
+    assert.equal(activeSection(lefts, 600, 850), 2);
+    assert.equal(activeSection(lefts, 850, 850), 3);
+    assert.equal(activeSection(lefts, 0, 0), 0);
+    assert.equal(activeSection([], 0, 0), -1);
+  });
+
+  it('CSS의 휴대폰 너비와 JS의 너비가 같다', () => {
+    const css = readFileSync(new URL('../public/roadmap/roadmap.css', import.meta.url), 'utf8');
+    assert.ok(css.includes(`@media ${COMPACT_QUERY}`));
   });
 });
 
