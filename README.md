@@ -1023,7 +1023,7 @@ Render의 프록시 환경에서 클라이언트 IP 구분이 정상적인지는
 
 CurriTree는 Render Web Service를 통해 공개 테스트 서버를 운영합니다.
 
-- 배포 URL: https://curritree.onrender.com/
+- 배포 URL: https://curritree-oregon.onrender.com/
 - 배포 플랫폼: Render
 - 실행 방식: Docker
 - 배포 브랜치: main
@@ -1049,6 +1049,16 @@ Render 환경변수:
 
 현재 교육과정 데이터에서 미확인된 학점 기준은
 검증 화면에 "확인 필요"로 표시됩니다.
+
+#### 배포 환경 변경 이력
+
+2026년 12월 3일:
+
+- 기존 Singapore 리전에서 Gemini API 지역 제한 오류 발생
+- Gemini API 상세 오류 진단 로그 추가 (#65)
+- Oregon 리전으로 신규 배포
+- 기존 API 키 및 모델 설정 유지
+- 신규 배포 환경에서 AI 과목 추천 정상 동작 확인
 
 #### 운영 시 주의사항
 
