@@ -1,4 +1,3 @@
-
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 const VALID_CONFIDENCE = new Set([
@@ -278,6 +277,21 @@ export async function suggestCourseMatches({
         !requestOptions.signal.aborted;
 
       if (!canRetry) {
+        if (process.env.GEMINI_DEBUG === '1') {
+          const errorBody = await response.json().catch(() => null);
+
+          const message = String(errorBody?.error?.message ?? '')
+            .split(apiKey)
+            .join('[REDACTED]')
+            .slice(0, 500);
+
+          console.error('[Gemini upstream error]', {
+            httpStatus: response.status,
+            status: errorBody?.error?.status ?? null,
+            message,
+          });
+        }
+
         throw new LlmUnavailableError();
       }
 
