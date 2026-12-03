@@ -90,7 +90,7 @@ PR 생성 또는 main 브랜치에 변경 사항이 반영되면:
 
 ## 7. Render 공개 테스트 서버
 
-주소: https://curritree.onrender.com/
+주소: https://curritree-oregon.onrender.com/
 
 배포는 main 브랜치를 기준으로 진행합니다.
 
