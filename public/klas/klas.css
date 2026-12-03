@@ -1,32 +1,13 @@
 /* KLAS 이수내역 입력 화면 */
 
 .klas {
-  width: min(100% - 32px, 960px);
+  width: min(100% - 32px, var(--page-width));
   margin: 0 auto;
-  padding: var(--space-12) 0 var(--space-16);
+  padding: var(--space-8) 0 var(--space-16);
 }
 
 .klas__header {
   margin-bottom: var(--space-8);
-}
-
-.klas__eyebrow {
-  margin-bottom: var(--space-2);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--color-accent);
-}
-
-.klas__header h1 {
-  margin-bottom: var(--space-3);
-  font-size: 32px;
-  font-weight: 800;
-  color: var(--color-ink);
-}
-
-.klas__description {
-  color: var(--color-ink-muted);
-  line-height: 1.7;
 }
 
 .klas__panel {
@@ -255,14 +236,6 @@
 }
 
 @media (max-width: 640px) {
-  .klas {
-    padding-top: var(--space-8);
-  }
-
-  .klas__header h1 {
-    font-size: 26px;
-  }
-
   .klas__panel {
     padding: var(--space-4);
   }

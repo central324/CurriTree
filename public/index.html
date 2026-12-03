@@ -18,76 +18,78 @@
   <body>
     <main class="home">
       <!-- 배경 이수표: 전체 이수표 중 가운데를 크게 확대해 흐리게 깔아 둡니다.
-           1학년부터 학년별로 과목 카드 → 연결선 순서로 그려지고 (data-step),
-           다 그려지면 과목에 마우스를 올려 그 과목을 지나는 선수·후속 경로 전체를 강조합니다. 과목은 장식용 예시입니다. -->
+           왼쪽(먼저 듣는 과목)부터 과목 카드 → 연결선 순서로 그려지고 (data-step),
+           다 그려지면 과목에 마우스를 올려 그 과목을 지나는 선수·후속 경로 전체를 강조합니다. 과목·선은 data/curricula/ce-2023.json의 실제 과목과 선수 관계(필수·권장) 일부입니다. -->
       <div class="roadmap">
         <svg class="roadmap__svg" viewBox="120 -40 720 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
         <g class="roadmap__links">
-          <path class="roadmap__link" data-from="pf" data-to="ds" data-step="2" data-order="0" d="M204 90 C244 90 236 90 276 90" pathLength="1" />
-          <path class="roadmap__link" data-from="pf" data-to="oop" data-step="2" data-order="1" d="M204 90 C244 90 236 150 276 150" pathLength="1" />
-          <path class="roadmap__link" data-from="dm" data-to="ds" data-step="2" data-order="2" d="M204 150 C244 150 236 90 276 90" pathLength="1" />
-          <path class="roadmap__link" data-from="dl" data-to="ca" data-step="2" data-order="3" d="M204 210 C244 210 236 210 276 210" pathLength="1" />
-          <path class="roadmap__link" data-from="ds" data-to="al" data-step="4" data-order="0" d="M444 90 C484 90 476 60 516 60" pathLength="1" />
-          <path class="roadmap__link" data-from="ds" data-to="os" data-step="4" data-order="1" d="M444 90 C484 90 476 120 516 120" pathLength="1" />
-          <path class="roadmap__link" data-from="ds" data-to="db" data-step="4" data-order="2" d="M444 90 C484 90 476 180 516 180" pathLength="1" />
-          <path class="roadmap__link" data-from="oop" data-to="web" data-step="4" data-order="3" d="M444 150 C484 150 476 240 516 240" pathLength="1" />
-          <path class="roadmap__link" data-from="ca" data-to="os" data-step="4" data-order="4" d="M444 210 C484 210 476 120 516 120" pathLength="1" />
-          <path class="roadmap__link" data-from="al" data-to="ai" data-step="6" data-order="0" d="M684 60 C724 60 716 90 756 90" pathLength="1" />
-          <path class="roadmap__link" data-from="os" data-to="sec" data-step="6" data-order="1" d="M684 120 C724 120 716 150 756 150" pathLength="1" />
-          <path class="roadmap__link" data-from="db" data-to="cap" data-step="6" data-order="2" d="M684 180 C724 180 716 210 756 210" pathLength="1" />
-          <path class="roadmap__link" data-from="web" data-to="cap" data-step="6" data-order="3" d="M684 240 C724 240 716 210 756 210" pathLength="1" />
+          <path class="roadmap__link" data-from="eng-design-intro" data-to="oop-design" data-step="2" data-order="0" d="M204 60 C244 60 236 90 276 90" pathLength="1" />
+          <path class="roadmap__link" data-from="adv-c-programming" data-to="oop-design" data-step="2" data-order="1" d="M204 120 C244 120 236 90 276 90" pathLength="1" />
+          <path class="roadmap__link" data-from="ce-lab-1" data-to="ce-lab-2" data-step="2" data-order="2" d="M204 180 C244 180 236 150 276 150" pathLength="1" />
+          <path class="roadmap__link" data-from="digital-logic-1" data-to="digital-logic-2" data-step="2" data-order="3" d="M204 240 C244 240 236 210 276 210" pathLength="1" />
+          <path class="roadmap__link" data-from="oop-design" data-to="data-structure-design" data-step="4" data-order="0" d="M444 90 C484 90 476 90 516 90" pathLength="1" />
+          <path class="roadmap__link" data-from="ce-lab-2" data-to="signals-systems" data-step="4" data-order="1" d="M444 150 C484 150 476 150 516 150" pathLength="1" />
+          <path class="roadmap__link" data-from="digital-logic-2" data-to="computer-architecture" data-step="4" data-order="2" d="M444 210 C484 210 476 210 516 210" pathLength="1" />
+          <path class="roadmap__link" data-from="data-structure-design" data-to="artificial-intelligence" data-step="6" data-order="0" d="M684 90 C724 90 716 60 756 60" pathLength="1" />
+          <path class="roadmap__link" data-from="data-structure-design" data-to="system-programming" data-step="6" data-order="1" d="M684 90 C724 90 716 120 756 120" pathLength="1" />
+          <path class="roadmap__link" data-from="signals-systems" data-to="digital-signal-processing" data-step="6" data-order="2" d="M684 150 C724 150 716 180 756 180" pathLength="1" />
+          <path class="roadmap__link" data-from="computer-architecture" data-to="microprocessor" data-step="6" data-order="3" d="M684 210 C724 210 716 240 756 240" pathLength="1" />
         </g>
-        <g class="roadmap__course roadmap__course--core" data-id="pf" data-step="1" data-order="0">
-          <rect x="36" y="71" width="168" height="38" rx="10" />
-          <text x="120" y="90">프로그래밍기초</text>
+        <g class="roadmap__course" data-id="eng-design-intro" data-step="1" data-order="0">
+          <rect x="36" y="41" width="168" height="38" rx="10" />
+          <text x="120" y="60">공학설계입문</text>
         </g>
-        <g class="roadmap__course" data-id="dm" data-step="1" data-order="1">
-          <rect x="36" y="131" width="168" height="38" rx="10" />
-          <text x="120" y="150">이산수학</text>
+        <g class="roadmap__course" data-id="adv-c-programming" data-step="1" data-order="1">
+          <rect x="36" y="101" width="168" height="38" rx="10" />
+          <text x="120" y="120">고급C프로그래밍</text>
         </g>
-        <g class="roadmap__course" data-id="dl" data-step="1" data-order="2">
-          <rect x="36" y="191" width="168" height="38" rx="10" />
-          <text x="120" y="210">디지털논리</text>
+        <g class="roadmap__course" data-id="ce-lab-1" data-step="1" data-order="2">
+          <rect x="36" y="161" width="168" height="38" rx="10" />
+          <text x="120" y="180">컴퓨터공학기초실험1</text>
         </g>
-        <g class="roadmap__course roadmap__course--core" data-id="ds" data-step="3" data-order="0">
+        <g class="roadmap__course roadmap__course--core" data-id="digital-logic-1" data-step="1" data-order="3">
+          <rect x="36" y="221" width="168" height="38" rx="10" />
+          <text x="120" y="240">디지털논리회로1</text>
+        </g>
+        <g class="roadmap__course roadmap__course--core" data-id="oop-design" data-step="3" data-order="0">
           <rect x="276" y="71" width="168" height="38" rx="10" />
-          <text x="360" y="90">자료구조</text>
+          <text x="360" y="90">객체지향프로그래밍설계</text>
         </g>
-        <g class="roadmap__course" data-id="oop" data-step="3" data-order="1">
+        <g class="roadmap__course" data-id="ce-lab-2" data-step="3" data-order="1">
           <rect x="276" y="131" width="168" height="38" rx="10" />
-          <text x="360" y="150">객체지향프로그래밍</text>
+          <text x="360" y="150">컴퓨터공학기초실험2</text>
         </g>
-        <g class="roadmap__course" data-id="ca" data-step="3" data-order="2">
+        <g class="roadmap__course roadmap__course--core" data-id="digital-logic-2" data-step="3" data-order="2">
           <rect x="276" y="191" width="168" height="38" rx="10" />
-          <text x="360" y="210">컴퓨터구조</text>
+          <text x="360" y="210">디지털논리회로2</text>
         </g>
-        <g class="roadmap__course roadmap__course--core" data-id="al" data-step="5" data-order="0">
-          <rect x="516" y="41" width="168" height="38" rx="10" />
-          <text x="600" y="60">알고리즘</text>
+        <g class="roadmap__course roadmap__course--core" data-id="data-structure-design" data-step="5" data-order="0">
+          <rect x="516" y="71" width="168" height="38" rx="10" />
+          <text x="600" y="90">데이터구조설계</text>
         </g>
-        <g class="roadmap__course roadmap__course--core" data-id="os" data-step="5" data-order="1">
-          <rect x="516" y="101" width="168" height="38" rx="10" />
-          <text x="600" y="120">운영체제</text>
+        <g class="roadmap__course" data-id="signals-systems" data-step="5" data-order="1">
+          <rect x="516" y="131" width="168" height="38" rx="10" />
+          <text x="600" y="150">신호및시스템</text>
         </g>
-        <g class="roadmap__course" data-id="db" data-step="5" data-order="2">
-          <rect x="516" y="161" width="168" height="38" rx="10" />
-          <text x="600" y="180">데이터베이스</text>
+        <g class="roadmap__course roadmap__course--core" data-id="computer-architecture" data-step="5" data-order="2">
+          <rect x="516" y="191" width="168" height="38" rx="10" />
+          <text x="600" y="210">컴퓨터구조</text>
         </g>
-        <g class="roadmap__course" data-id="web" data-step="5" data-order="3">
-          <rect x="516" y="221" width="168" height="38" rx="10" />
-          <text x="600" y="240">웹프로그래밍</text>
+        <g class="roadmap__course" data-id="artificial-intelligence" data-step="7" data-order="0">
+          <rect x="756" y="41" width="168" height="38" rx="10" />
+          <text x="840" y="60">인공지능</text>
         </g>
-        <g class="roadmap__course" data-id="ai" data-step="7" data-order="0">
-          <rect x="756" y="71" width="168" height="38" rx="10" />
-          <text x="840" y="90">인공지능</text>
+        <g class="roadmap__course roadmap__course--core" data-id="system-programming" data-step="7" data-order="1">
+          <rect x="756" y="101" width="168" height="38" rx="10" />
+          <text x="840" y="120">시스템프로그래밍</text>
         </g>
-        <g class="roadmap__course" data-id="sec" data-step="7" data-order="1">
-          <rect x="756" y="131" width="168" height="38" rx="10" />
-          <text x="840" y="150">정보보안</text>
+        <g class="roadmap__course" data-id="digital-signal-processing" data-step="7" data-order="2">
+          <rect x="756" y="161" width="168" height="38" rx="10" />
+          <text x="840" y="180">디지털신호처리</text>
         </g>
-        <g class="roadmap__course roadmap__course--core" data-id="cap" data-step="7" data-order="2">
-          <rect x="756" y="191" width="168" height="38" rx="10" />
-          <text x="840" y="210">캡스톤디자인</text>
+        <g class="roadmap__course" data-id="microprocessor" data-step="7" data-order="3">
+          <rect x="756" y="221" width="168" height="38" rx="10" />
+          <text x="840" y="240">마이크로프로세서</text>
         </g>
         </svg>
       </div>

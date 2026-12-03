@@ -50,6 +50,7 @@
   --space-12: 48px;
   --space-16: 64px;
 
+  --page-width: 1120px; /* 페이지 제목·본문 최대 너비 */
   --topbar-height: 56px;
   --sidebar-width: 260px;
   --sidebar-duration: 0.28s;
@@ -64,6 +65,11 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+}
+
+/* 스크롤바가 있든 없든 제목 위치가 같게 (스크롤이 없는 홈·404는 화면을 꽉 채움) */
+html:not(:has(.home, .not-found)) {
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -274,6 +280,19 @@ a.sidebar__link:hover {
   }
 }
 
+/* 페이지 제목: 모든 페이지에서 같은 자리·크기 */
+.page-header h1 {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--color-accent);
+}
+
+.page-header__description {
+  margin-top: var(--space-2);
+  color: var(--color-ink-muted);
+}
+
 /* 4. 공통 컴포넌트 -------------------------------------------------- */
 .button {
   display: inline-flex;
@@ -429,7 +448,7 @@ a.sidebar__link:hover {
 
 /* 홈 배경 이수표 애니메이션
    - 전체 이수표 가운데를 크게 확대해 홈 화면 전체에 흐리게 깔아 둡니다 (viewBox + slice).
-   - 순서: 1학년 카드 → 선 → 2학년 카드 → 선 → … → 4학년 카드 (data-step 1~7)
+   - 순서: 첫째 칸 카드 → 선 → 둘째 칸 카드 → 선 → … → 넷째 칸 카드 (data-step 1~7)
    - 같은 단계 안에서는 data-order 순서로 조금씩 늦게 나타납니다.
    - 속도 --roadmap-step·--roadmap-stagger, 흐린 정도 --roadmap-dim 으로 조절합니다. */
 .roadmap {
@@ -621,4 +640,26 @@ a.sidebar__link:hover {
 
 .status[data-status='error'] .status__dot {
   background: var(--color-error);
+}
+
+/* 6. 없는 페이지 (404.html) ------------------------------------------ */
+.not-found {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12) var(--space-4);
+  text-align: center;
+}
+
+.not-found__code {
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--color-line);
+}
+
+.not-found .button {
+  margin-top: var(--space-6);
 }

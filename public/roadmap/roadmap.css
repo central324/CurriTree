@@ -8,13 +8,21 @@
   width: 100%;
   max-width: 1920px;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-12);
+  padding: var(--space-8) var(--space-4) var(--space-12);
+}
+
+/* 제목 줄은 다른 페이지와 같은 너비에 두고, 그래프만 화면 전체를 씁니다. */
+.major-map__top,
+.personal-roadmap-panel {
+  width: 100%;
+  max-width: var(--page-width);
+  margin: 0 auto;
 }
 
 .major-map__top {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3) var(--space-8);
 }
@@ -22,13 +30,6 @@
 .major-map__header {
   flex: 1 1 360px;
   max-width: 760px;
-}
-
-.major-map__header h1 {
-  margin: 0;
-  font-size: 32px;
-  font-weight: 800;
-  color: var(--color-accent);
 }
 
 .major-map__toolbar {
@@ -49,12 +50,6 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--color-ink-muted);
-}
-
-/* 로드맵이 길어 페이지 세로 스크롤바가 생겨도 너비가 바뀌지 않게 스크롤바 자리를 처음부터 비워 둠
-   (너비가 바뀌면 학년 섹션을 다시 계산해야 해서 화면이 한 번 움직임) */
-:root {
-  scrollbar-gutter: stable;
 }
 
 /* 로드맵 창: 범례와 과목 정보 팝업을 겹쳐 놓기 위한 기준 상자 */
@@ -326,13 +321,72 @@
 }
 
 @media (max-width: 900px) {
-  .major-map {
-    padding: var(--space-6) var(--space-4) var(--space-12);
-  }
-
   .course-detail {
     left: var(--space-2);
     width: calc(100% - var(--space-4));
+  }
+}
+
+/* 휴대폰: 학년 하나씩 크게 보기 + 학년 바로가기 + 화면 아래에 붙는 과목 정보 창
+   (너비는 view-rules.js의 COMPACT_QUERY와 같은 값) */
+.major-map__years {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .major-map__toolbar {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .major-map__toolbar .chip,
+  .major-map__years .chip {
+    min-height: 36px;
+  }
+
+  .major-map__legend {
+    justify-content: flex-start;
+    gap: var(--space-2) var(--space-4);
+    font-size: 13px;
+  }
+
+  .major-map__years {
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 2;
+    display: flex;
+    flex-wrap: nowrap;
+    padding: var(--space-2) 0;
+    background: var(--color-bg);
+  }
+
+  .major-map__years .chip {
+    flex: 1 1 0;
+    padding: 0;
+    white-space: nowrap;
+  }
+
+  .course-detail {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15; /* 상단바보다 위, 사이드바보다 아래 */
+    width: auto;
+    max-height: 55vh;
+    padding: var(--space-4);
+    border-width: 3px 0 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    overscroll-behavior: contain;
+  }
+
+  .course-detail__clear,
+  .course-detail__link {
+    min-height: 36px;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  /* 맨 아래 과목도 과목 정보 창 위로 올려 볼 수 있게 */
+  .major-map:has(.is-detail-open) {
+    padding-bottom: 60vh;
   }
 }
 

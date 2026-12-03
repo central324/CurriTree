@@ -33,3 +33,25 @@ for (const [attribute, variable, defaultValue] of [
     }
   });
 }
+
+// 홈 배경 이수표는 실제 교육과정과 같아야 한다 (과목명·전공필수·선수 관계)
+test('홈 이수표의 과목과 선은 실제 교육과정 데이터와 같다', () => {
+  const { courses } = JSON.parse(readFileSync(new URL('../data/curricula/ce-2023.json', import.meta.url), 'utf8'));
+  const byId = new Map(courses.map((course) => [course.id, course]));
+  const shown = [...homeHtml.matchAll(/<g class="roadmap__course( roadmap__course--core)?" data-id="([^"]+)"[\s\S]*?<text[^>]*>([^<]+)</g)];
+  assert.ok(shown.length > 0);
+  for (const [, core, id, name] of shown) {
+    assert.equal(byId.get(id)?.name, name);
+    assert.equal(Boolean(core), byId.get(id).category === 'major_required', `${name} 전공필수 표시`);
+  }
+
+  const ids = new Set(shown.map((match) => match[2]));
+  const expected = [...ids].flatMap((id) => {
+    const course = byId.get(id);
+    return [...(course.hardPrerequisiteIds ?? []), ...(course.recommendedPreviousIds ?? [])]
+      .filter((previous) => ids.has(previous))
+      .map((previous) => `${previous}>${id}`);
+  });
+  const drawn = [...homeHtml.matchAll(/data-from="([^"]+)" data-to="([^"]+)"/g)].map((match) => `${match[1]}>${match[2]}`);
+  assert.deepEqual(drawn.sort(), expected.sort());
+});

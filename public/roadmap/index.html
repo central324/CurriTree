@@ -23,7 +23,7 @@
     <main class="major-map">
       <!-- 제목과 보기 설정을 한 줄에 두어 로드맵 창 높이를 최대한 확보합니다. (좁으면 줄바꿈) -->
       <div class="major-map__top">
-      <header class="major-map__header">
+      <header class="major-map__header page-header">
         <h1 id="roadmap-title">전공 로드맵</h1>
         <p
           id="personal-roadmap-notice"
@@ -203,6 +203,9 @@
             미등록
           </li>
         </ul>
+
+        <!-- 휴대폰에서만 보이는 학년 바로가기 (roadmap.js가 버튼을 채움) -->
+        <div class="major-map__years chips" id="roadmap-years" role="group" aria-label="학년으로 이동"></div>
 
         <div class="major-map__scroller" id="roadmap-scroller" tabindex="0" aria-label="로드맵 그래프. 방향키로 과목을 옮겨 다니고 Enter 키로 과목 정보를 엽니다." aria-describedby="roadmap-announce">
           <div class="major-map__graph" id="roadmap-graph" role="img" aria-label="과목 선후수 관계 그래프. 과목을 누르거나, 그래프에 포커스를 두고 방향키로 고른 뒤 Enter 키를 누르면 과목 정보가 열립니다.">
