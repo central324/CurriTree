@@ -8,9 +8,9 @@ import {
 import { parseKlasText } from '../public/klas/parser.js';
 
 import {
-  SAMPLE_KLAS_TEXT,
-  SAMPLE_CURRENT_TERM,
-} from '../public/klas/sample-data.js';
+  MATCHED_KLAS_TEXT,
+  MATCHED_CURRENT_TERM,
+} from './helpers/klas-text.js';
 
 function createWarning(lineNumber) {
   return {
@@ -130,12 +130,12 @@ test('잘못된 입력값은 안전하게 거부한다', () => {
 
 test('실제 예시 데이터의 파싱 경고를 전달 안전성에 반영한다', () => {
   const rawText = [
-    SAMPLE_KLAS_TEXT,
+    MATCHED_KLAS_TEXT,
     '잘못된 과목 행',
   ].join('\n');
 
   const parsed = parseKlasText(rawText, {
-    currentTermId: SAMPLE_CURRENT_TERM,
+    currentTermId: MATCHED_CURRENT_TERM,
   });
 
   assert.equal(parsed.courses.length, 6);

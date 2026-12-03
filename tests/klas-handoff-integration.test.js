@@ -18,9 +18,9 @@ import {
 } from '../public/klas/handoff.js';
 
 import {
-  SAMPLE_KLAS_TEXT,
-  SAMPLE_CURRENT_TERM,
-} from '../public/klas/sample-data.js';
+  MATCHED_KLAS_TEXT,
+  MATCHED_CURRENT_TERM,
+} from './helpers/klas-text.js';
 
 import { loadRealCurriculum } from './helpers/curriculum.js';
 
@@ -56,7 +56,7 @@ function withUnmatchedCourse(text) {
 // 실제 KLAS 분석 화면과 동일한 데이터 처리 순서를 사용합니다.
 function prepareHandoff(rawText) {
   const parsed = parseKlasText(rawText, {
-    currentTermId: SAMPLE_CURRENT_TERM,
+    currentTermId: MATCHED_CURRENT_TERM,
   });
 
   const majorRows = parsed.courses.filter(
@@ -127,7 +127,7 @@ function attemptHandoff(storage, result, confirmFn) {
 }
 
 test('정상 입력은 추가 확인 없이 전달된다', () => {
-  const result = prepareHandoff(SAMPLE_KLAS_TEXT);
+  const result = prepareHandoff(MATCHED_KLAS_TEXT);
   const storage = createMemoryStorage();
 
   assert.equal(result.parsed.courses.length, 6);
@@ -162,7 +162,7 @@ test('정상 입력은 추가 확인 없이 전달된다', () => {
 
 test('파싱 경고만 발생하면 확인이 필요하다', () => {
   const result = prepareHandoff(
-    withParsingError(SAMPLE_KLAS_TEXT)
+    withParsingError(MATCHED_KLAS_TEXT)
   );
 
   assert.equal(result.parsed.courses.length, 6);
@@ -182,7 +182,7 @@ test('파싱 경고만 발생하면 확인이 필요하다', () => {
 
 test('미매칭 전공 과목은 확인 필요 상태로 유지된다', () => {
   const result = prepareHandoff(
-    withUnmatchedCourse(SAMPLE_KLAS_TEXT)
+    withUnmatchedCourse(MATCHED_KLAS_TEXT)
   );
 
   assert.equal(result.parsed.courses.length, 7);
@@ -204,7 +204,7 @@ test('미매칭 전공 과목은 확인 필요 상태로 유지된다', () => {
 
 test('복합 경고는 하나의 확인 창으로 처리된다', () => {
   const rawText = withUnmatchedCourse(
-    withParsingError(SAMPLE_KLAS_TEXT)
+    withParsingError(MATCHED_KLAS_TEXT)
   );
 
   const result = prepareHandoff(rawText);
@@ -234,7 +234,7 @@ test('복합 경고는 하나의 확인 창으로 처리된다', () => {
 
 test('사용자가 취소하면 기존 저장 데이터를 변경하지 않는다', () => {
   const result = prepareHandoff(
-    withParsingError(SAMPLE_KLAS_TEXT)
+    withParsingError(MATCHED_KLAS_TEXT)
   );
 
   const storage = createMemoryStorage();
@@ -256,7 +256,7 @@ test('사용자가 취소하면 기존 저장 데이터를 변경하지 않는�
 
 test('승인 후 정상 과목만 기존 계약으로 전달된다', () => {
   const rawText = withUnmatchedCourse(
-    withParsingError(SAMPLE_KLAS_TEXT)
+    withParsingError(MATCHED_KLAS_TEXT)
   );
 
   const result = prepareHandoff(rawText);
@@ -295,7 +295,7 @@ test('승인 후 정상 과목만 기존 계약으로 전달된다', () => {
 
 test('여러 파싱 오류를 수정하면 확인 절차가 사라진다', () => {
   const invalidText = [
-    SAMPLE_KLAS_TEXT,
+    MATCHED_KLAS_TEXT,
     '잘못된 과목 행',
     '두 번째 잘못된 행',
   ].join('\n');
@@ -306,7 +306,7 @@ test('여러 파싱 오류를 수정하면 확인 절차가 사라진다', () =>
   assert.equal(before.safety.requiresConfirmation, true);
 
   // 잘못된 입력 행을 제거하고 다시 분석합니다.
-  const after = prepareHandoff(SAMPLE_KLAS_TEXT);
+  const after = prepareHandoff(MATCHED_KLAS_TEXT);
 
   assert.equal(after.safety.parsingWarningCount, 0);
   assert.equal(after.safety.reviewPendingCount, 0);
