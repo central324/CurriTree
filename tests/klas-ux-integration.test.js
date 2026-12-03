@@ -52,7 +52,7 @@ function analyzeKlasInput(rawText = SAMPLE_KLAS_TEXT) {
 
   const { plan } = buildMakerPlan(rows, curriculum);
 
-  return { parsed, matched, plan };
+  return { parsed, matched, rows, plan };
 }
 
 // 브라우저 sessionStorage 동작을 모의합니다.
@@ -75,31 +75,45 @@ function createMemoryStorage() {
 }
 
 test('예시 데이터가 커리메이커 전달까지 정상 처리된다', () => {
-  const { parsed, matched, plan } = analyzeKlasInput();
+  const { parsed, matched, rows, plan: pendingPlan } = analyzeKlasInput();
 
   // 1. 예시 데이터 분석
-  assert.equal(parsed.courses.length, 6);
+  assert.equal(parsed.courses.length, 12);
   assert.equal(parsed.warnings.length, 0);
 
   // 2. 전공 과목 자동 매칭
-  assert.equal(matched.courses.length, 5);
-  assert.equal(matched.reviewIssues.length, 0);
-
-  assert.ok(
-    matched.courses.every(
-      (course) => course.match.status === 'exact'
-    )
+  assert.equal(matched.courses.length, 9);
+  assert.deepEqual(
+    matched.courses
+      .filter((course) => course.match.status !== 'exact')
+      .map((course) => course.name),
+    ['자료구조및설계']
   );
+  assert.equal(pendingPlan.reviewPendingCount, 1);
+
+  // 미매칭 과목을 사용자가 확정한 상태
+  const confirmedRows = rows.map((row) =>
+    row.name === '자료구조및설계'
+      ? {
+          ...row,
+          match: {
+            status: 'confirmed',
+            courseId: 'data-structure-design',
+          },
+        }
+      : row
+  );
+  const { plan } = buildMakerPlan(confirmedRows, curriculum);
 
   // 3. 커리메이커 수강 계획 생성
   assert.equal(plan.curriculumId, 'ce-2023');
-  assert.equal(plan.completedCourses.length, 3);
-  assert.equal(plan.inProgressCourses.length, 2);
+  assert.equal(plan.completedCourses.length, 4);
+  assert.equal(plan.inProgressCourses.length, 4);
   assert.equal(plan.reviewPendingCount, 0);
 
   assert.equal(
     plan.otherEarnedCredits.general_elective,
-    3
+    6
   );
 
   const earnedMajorCredits = plan.completedCourses.reduce(
@@ -107,7 +121,7 @@ test('예시 데이터가 커리메이커 전달까지 정상 처리된다', () 
     0
   );
 
-  assert.equal(earnedMajorCredits, 9);
+  assert.equal(earnedMajorCredits, 10);
 
   // 4. 일회성 데이터 전달
   const storage = createMemoryStorage();
@@ -138,7 +152,7 @@ test('잘못된 과목 행이 있어도 정상 과목은 유지된다', () => {
     rawText
   );
 
-  assert.equal(parsed.courses.length, 6);
+  assert.equal(parsed.courses.length, 12);
   assert.equal(parsed.warnings.length, 1);
 
   assert.equal(
@@ -147,10 +161,10 @@ test('잘못된 과목 행이 있어도 정상 과목은 유지된다', () => {
   );
 
   // 오류가 있는 줄만 제외하고 기존 과목은 유지됩니다.
-  assert.equal(matched.courses.length, 5);
-  assert.equal(plan.completedCourses.length, 3);
-  assert.equal(plan.inProgressCourses.length, 2);
-  assert.equal(plan.reviewPendingCount, 0);
+  assert.equal(matched.courses.length, 9);
+  assert.equal(plan.completedCourses.length, 4);
+  assert.equal(plan.inProgressCourses.length, 3);
+  assert.equal(plan.reviewPendingCount, 1);
 });
 
 test('예시 수강 계획이 실제 검증 API를 통과한다', async () => {
