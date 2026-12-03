@@ -3,7 +3,7 @@ import { buildCourseGraph, findFollowUps, findPrerequisites } from '/shared/curr
 import { escapeHtml, formatOfferedTerms } from '/roadmap/html.js';
 import { choosePopupPosition, isBetter } from '/roadmap/popup-position.js';
 import { computePositions, countColumns, routeEdges } from '/roadmap/positions.js';
-import { activeSection, COMPACT_QUERY, fitColumns, fitCompactColumns, isEdgeShown, nextCourseByKey, SECTION_PADDING } from '/roadmap/view-rules.js';
+import { activeSection, COMPACT_QUERY, fitColumns, fitCompactColumns, isEdgeShown, isTouchMoved, nextCourseByKey, SECTION_PADDING } from '/roadmap/view-rules.js';
 import {
   receivePersonalRoadmap,
 } from './personal-channel.js';
@@ -833,6 +833,11 @@ function revealCourse(courseId, { placePopup = true } = {}) {
   const box = state.cy.getElementById(courseId).renderedBoundingBox();
   const outside = box.x1 < scroller.scrollLeft || box.x2 > scroller.scrollLeft + scroller.clientWidth;
   if (outside) scrollGraphTo((box.x1 + box.x2) / 2 - scroller.clientWidth / 2);
+  // 휴대폰에서 과목 정보 창이 열려 있으면, 창 뒤에 가리지 않는 자리까지 스크롤
+  if (compact.matches && elements.detail.classList.contains('is-open')) {
+    revealAboveSheet(state.cy.getElementById(courseId));
+    return;
+  }
   // 위아래로 화면 밖이면 페이지를 스크롤해 가운데로
   const top = scroller.getBoundingClientRect().top + box.y1;
   const bottom = scroller.getBoundingClientRect().top + box.y2;
@@ -958,17 +963,43 @@ function renderFilter() {
     .join('');
 }
 
+// Cytoscape는 끌기 기능을 꺼도 손가락 이동(touchmove)의 기본 동작을 막아 휴대폰에서 스크롤이 안 됩니다.
+// Cytoscape(window에서 듣고 있음)까지 전달하지 않아 브라우저 스크롤을 살립니다.
+// 대신 Cytoscape가 이동을 몰라 스크롤도 누르기(tap)로 볼 수 있으므로, 움직였는지 직접 기억합니다.
+// 반환: 이번 터치가 스크롤이었는지 알려 주는 함수
+function trackTouchMove() {
+  const { graph } = elements;
+  let start = null;
+  let moved = false;
+  const toPoint = (touch) => ({ x: touch.clientX, y: touch.clientY });
+  const options = { capture: true, passive: true };
+
+  graph.addEventListener('touchstart', (event) => {
+    if (event.touches.length > 1) {
+      moved = true; // 두 손가락 동작은 누르기가 아님
+      return;
+    }
+    start = toPoint(event.touches[0]);
+    moved = false;
+  }, options);
+  graph.addEventListener('touchmove', (event) => {
+    event.stopPropagation();
+    if (!start || isTouchMoved(start, toPoint(event.touches[0]))) moved = true;
+  }, options);
+  graph.addEventListener('mousedown', () => (moved = false), options); // 터치 뒤에 마우스를 쓰는 기기
+  return () => moved;
+}
+
 function bindEvents() {
+  const touchMoved = trackTouchMove();
   state.cy.on('tap', 'node.course', (event) => {
+    if (touchMoved()) return;
     const id = event.target.id();
     select(state.selectedId === id ? null : id);
   });
   state.cy.on('tap', (event) => {
-    if (event.target === state.cy) select(null);
+    if (event.target === state.cy && !touchMoved()) select(null);
   });
-  // Cytoscape는 끌기 기능을 꺼도 손가락 이동(touchmove)의 기본 동작을 막아 휴대폰에서 스크롤이 안 됩니다.
-  // Cytoscape(window에서 듣고 있음)까지 전달하지 않아 브라우저 스크롤을 살립니다. 누르기(tap)는 그대로 동작합니다.
-  elements.graph.addEventListener('touchmove', (event) => event.stopPropagation(), { passive: true });
   state.cy.on('mouseover', 'node.course', () => elements.graph.classList.add('is-pointer'));
   state.cy.on('mouseout', 'node.course', () => elements.graph.classList.remove('is-pointer'));
 

@@ -9,10 +9,12 @@ import {
   fitColumns,
   fitCompactColumns,
   isEdgeShown,
+  isTouchMoved,
   MAX_COLUMN_GAP,
   MAX_NODE_WIDTH,
   MIN_COLUMN_GAP,
   MIN_NODE_WIDTH,
+  TOUCH_MOVE_LIMIT,
 } from '../public/roadmap/view-rules.js';
 
 describe('학년 섹션 크기 (fitColumns)', () => {
@@ -65,6 +67,14 @@ describe('휴대폰 로드맵', () => {
     assert.equal(activeSection(lefts, 850, 850), 3);
     assert.equal(activeSection(lefts, 0, 0), 0);
     assert.equal(activeSection([], 0, 0), -1);
+  });
+
+  it('조금 흔들린 누르기는 허용하고, 기준보다 많이 움직이면 스크롤로 본다', () => {
+    const start = { x: 100, y: 100 };
+    assert.equal(isTouchMoved(start, start), false);
+    assert.equal(isTouchMoved(start, { x: 100, y: 100 + TOUCH_MOVE_LIMIT }), false);
+    assert.equal(isTouchMoved(start, { x: 100, y: 100 - TOUCH_MOVE_LIMIT - 1 }), true);
+    assert.equal(isTouchMoved(start, { x: 108, y: 108 }), true);
   });
 
   it('CSS의 휴대폰 너비와 JS의 너비가 같다', () => {

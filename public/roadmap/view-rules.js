@@ -20,6 +20,13 @@ export function fitCompactColumns(availableWidth, columnCount) {
   return { nodeWidth, columnWidth, width: columnWidth * (count - 1) + nodeWidth + SECTION_PADDING * 2 };
 }
 
+// 손가락이 이만큼(px) 넘게 움직이면 누르기가 아니라 스크롤로 봅니다.
+export const TOUCH_MOVE_LIMIT = 10;
+
+export function isTouchMoved(start, point) {
+  return Math.hypot(point.x - start.x, point.y - start.y) > TOUCH_MOVE_LIMIT;
+}
+
 // 지금 보고 있는 학년 섹션 번호. lefts: 섹션마다 왼쪽에 맞춰 보여 주는 스크롤 위치
 export function activeSection(lefts, scrollLeft, maxScroll) {
   if (lefts.length === 0) return -1;
