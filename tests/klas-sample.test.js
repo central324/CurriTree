@@ -17,14 +17,14 @@ test('예시 KLAS 데이터가 정상적으로 파싱된다', () => {
     currentTermId: SAMPLE_CURRENT_TERM,
   });
 
-  assert.equal(result.courses.length, 12);
+  assert.equal(result.courses.length, 13);
   assert.deepEqual(result.warnings, []);
 
   assert.equal(
     result.courses.filter(
       (course) => course.completionStatus === 'completed'
     ).length,
-    7
+    8
   );
 
   assert.equal(
@@ -57,12 +57,12 @@ function matchSampleMajors() {
 test('AI 추천을 체험할 미매칭 전공 과목이 하나 있다', () => {
   const majors = matchSampleMajors();
 
-  assert.equal(majors.length, 9);
+  assert.equal(majors.length, 10);
   assert.deepEqual(
     majors
       .filter((course) => course.match.status !== 'exact')
       .map((course) => [course.name, course.match.status]),
-    [['자료구조및설계', 'unmatched']]
+    [['기계학습개론', 'unmatched']]
   );
 });
 

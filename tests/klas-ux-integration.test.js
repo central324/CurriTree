@@ -78,27 +78,27 @@ test('예시 데이터가 커리메이커 전달까지 정상 처리된다', () 
   const { parsed, matched, rows, plan: pendingPlan } = analyzeKlasInput();
 
   // 1. 예시 데이터 분석
-  assert.equal(parsed.courses.length, 12);
+  assert.equal(parsed.courses.length, 13);
   assert.equal(parsed.warnings.length, 0);
 
   // 2. 전공 과목 자동 매칭
-  assert.equal(matched.courses.length, 9);
+  assert.equal(matched.courses.length, 10);
   assert.deepEqual(
     matched.courses
       .filter((course) => course.match.status !== 'exact')
       .map((course) => course.name),
-    ['자료구조및설계']
+    ['기계학습개론']
   );
   assert.equal(pendingPlan.reviewPendingCount, 1);
 
   // 미매칭 과목을 사용자가 확정한 상태
   const confirmedRows = rows.map((row) =>
-    row.name === '자료구조및설계'
+    row.name === '기계학습개론'
       ? {
           ...row,
           match: {
             status: 'confirmed',
-            courseId: 'data-structure-design',
+            courseId: 'machine-learning',
           },
         }
       : row
@@ -107,7 +107,7 @@ test('예시 데이터가 커리메이커 전달까지 정상 처리된다', () 
 
   // 3. 커리메이커 수강 계획 생성
   assert.equal(plan.curriculumId, 'ce-2023');
-  assert.equal(plan.completedCourses.length, 4);
+  assert.equal(plan.completedCourses.length, 5);
   assert.equal(plan.inProgressCourses.length, 4);
   assert.equal(plan.reviewPendingCount, 0);
 
@@ -121,7 +121,7 @@ test('예시 데이터가 커리메이커 전달까지 정상 처리된다', () 
     0
   );
 
-  assert.equal(earnedMajorCredits, 10);
+  assert.equal(earnedMajorCredits, 13);
 
   // 4. 일회성 데이터 전달
   const storage = createMemoryStorage();
@@ -152,7 +152,7 @@ test('잘못된 과목 행이 있어도 정상 과목은 유지된다', () => {
     rawText
   );
 
-  assert.equal(parsed.courses.length, 12);
+  assert.equal(parsed.courses.length, 13);
   assert.equal(parsed.warnings.length, 1);
 
   assert.equal(
@@ -161,9 +161,9 @@ test('잘못된 과목 행이 있어도 정상 과목은 유지된다', () => {
   );
 
   // 오류가 있는 줄만 제외하고 기존 과목은 유지됩니다.
-  assert.equal(matched.courses.length, 9);
+  assert.equal(matched.courses.length, 10);
   assert.equal(plan.completedCourses.length, 4);
-  assert.equal(plan.inProgressCourses.length, 3);
+  assert.equal(plan.inProgressCourses.length, 4);
   assert.equal(plan.reviewPendingCount, 1);
 });
 
