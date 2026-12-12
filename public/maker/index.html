@@ -79,6 +79,20 @@
         </p>
       </section>
 
+      <section class="maker-panel" id="plan-storage">
+        <h2>수강 계획 저장 및 불러오기</h2>
+        <p class="maker-notice">이 브라우저에 교육과정별로 한 개씩 저장합니다. 다른 기기에서는 JSON 파일을 이용하세요. 공용 PC에서는 사용 후 저장된 계획과 파일을 삭제하세요.</p>
+        <div class="plan-actions">
+          <button type="button" class="button button--primary" data-plan="save">수강 계획 저장</button>
+          <button type="button" class="button" data-plan="load">저장된 계획 불러오기</button>
+          <button type="button" class="button" data-plan="delete">저장된 계획 삭제</button>
+          <button type="button" class="button" data-plan="export">JSON 다운로드</button>
+          <button type="button" class="button" data-plan="import">JSON 불러오기</button>
+          <input type="file" id="plan-file" accept=".json,application/json" hidden />
+        </div>
+        <p id="plan-message" class="maker-notice" role="status"></p>
+      </section>
+
       <!-- 학점 현황 -->
       <section class="maker-summary">
         <h2>나의 학점 현황</h2>
