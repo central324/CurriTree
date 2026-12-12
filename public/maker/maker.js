@@ -1,3 +1,4 @@
+import { cleanPlan, parsePlan, planStore, validateRestore } from './plan-storage.js';
 import {
   consumeMakerTransfer,
   resolveTransferAdmissionYear,
@@ -49,6 +50,7 @@ let currentCurriculum = null;
 let currentPlan = null;
 // 입학년도 또는 교육과정 변경 시 증가하는 버전
 let makerScopeVersion = 0;
+let planActionId = 0;
 
 
 let pendingMakerPlan = null;
@@ -316,6 +318,8 @@ async function loadCurriculum() {
   const departmentId = departmentSelect.value;
   const curriculumId = curriculumSelect.value;
 
+  planActionId += 1;
+  document.getElementById('plan-message').textContent = '';
   currentCurriculum = null;
   currentPlan = null;
   renderAdmissionScope();
@@ -576,6 +580,8 @@ courseSearch.addEventListener("input", renderCourseOptions);
 loadDepartments();
 
 admissionYearInput.addEventListener("input", () => {
+  planActionId += 1;
+  document.getElementById('plan-message').textContent = '';
   // 교육과정 로딩이 완료된 상태에서만 기존 요청을 무효화합니다.
   // 초기 로딩 중에는 최신 입학년도 입력을 로딩 결과에 적용합니다.
   if (currentCurriculum) {
@@ -728,6 +734,8 @@ function renderSimpleList(container, items, emptyMessage, status) {
 
 // 학기별 수강 계획 표시
 function renderPlan() {
+  document.getElementById('review-pending-count').textContent =
+    currentPlan?.reviewPendingCount ?? 0;
   if (!currentPlan || !currentCurriculum) {
     completedList.textContent = "등록된 과목이 없습니다.";
     inProgressList.textContent = "등록된 과목이 없습니다.";
@@ -1691,3 +1699,82 @@ personalRoadmapButton.addEventListener("click", async () => {
 
 // 페이지 초기 진입 시 입학년도 확인 전 기능 사용을 제한합니다.
 renderAdmissionScope();
+
+const planPanel = document.getElementById('plan-storage');
+const planMessage = document.getElementById('plan-message');
+const planFile = document.getElementById('plan-file');
+
+function downloadPlan(plan) {
+  const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'curritree-' + plan.curriculumId + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function handlePlanAction(action, file) {
+  if (!currentPlan || !isAdmissionSupported() || planPanel.inert) return;
+  if (pendingMakerPlan?.curriculumId === currentPlan.curriculumId) {
+    planMessage.textContent = 'KLAS 이수내역을 확인 중입니다. 잠시 후 다시 시도하세요.';
+    return;
+  }
+  const scope = captureMakerRequest();
+  const actionId = ++planActionId;
+  const store = planStore(scope.curriculum);
+  planMessage.textContent = '';
+  try {
+    if (action === 'save') {
+      if (store.exists() && !confirm('이 교육과정의 저장된 계획을 교체할까요?')) return;
+      store.save(scope.plan);
+      planMessage.textContent = '이 브라우저에 계획을 저장했습니다.';
+    } else if (action === 'delete') {
+      if (!store.exists()) throw new Error('저장된 계획이 없습니다.');
+      if (!confirm('브라우저에 저장된 계획만 삭제할까요?')) return;
+      store.remove();
+      planMessage.textContent = '저장된 계획을 삭제했습니다. 화면의 계획은 유지됩니다.';
+    } else if (action === 'export') {
+      downloadPlan(cleanPlan(scope.plan, scope.curriculum));
+      planMessage.textContent = 'JSON 다운로드를 시작했습니다.';
+    } else if (action === 'import' || action === 'load') {
+      planPanel.inert = true;
+      const plan = file ? parsePlan(await file.text(), scope.curriculum) : store.load();
+      if (!isCurrentMakerRequest(scope)) return;
+      if (!confirm('현재 화면의 수강 계획을 불러온 계획으로 교체할까요?')) return;
+      planMessage.textContent = '계획을 검증하고 있습니다.';
+      const result = await validateRestore(plan, () => isCurrentMakerRequest(scope));
+      if (!isCurrentMakerRequest(scope)) return;
+      currentPlan = plan;
+      for (const [key, id] of Object.entries(OTHER_CREDIT_FIELDS)) {
+        document.getElementById(id).value = String(plan.otherEarnedCredits[key]);
+      }
+      renderPlan();
+      renderCreditSummary(result.summary, result);
+      renderValidationResult(result);
+      feedback.textContent = '';
+      otherCreditsFeedback.textContent = '';
+      planMessage.textContent = '계획을 불러오고 이수요건을 다시 검사했습니다.';
+    }
+  } catch (error) {
+    if (actionId === planActionId && scope.curriculum === currentCurriculum) {
+      planMessage.textContent = '작업 실패 — ' + error.message;
+    }
+  } finally {
+    if (actionId === planActionId) {
+      planPanel.inert = !isAdmissionSupported();
+    }
+  }
+}
+
+planPanel.addEventListener('click', event => {
+  const action = event.target.closest('[data-plan]')?.dataset.plan;
+  if (action === 'import') planFile.click();
+  else if (action) void handlePlanAction(action);
+});
+
+planFile.addEventListener('change', () => {
+  const file = planFile.files[0];
+  planFile.value = '';
+  if (file) void handlePlanAction('import', file);
+});
