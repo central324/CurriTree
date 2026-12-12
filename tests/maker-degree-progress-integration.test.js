@@ -376,12 +376,15 @@ test('모든 검증 성공 경로에서 진행 현황 갱신을 호출한다', (
     'utf8'
   );
 
-  // 일반 검증 및 계획 수정 성공 경로 6곳
+  // 일반 검증 및 계획 수정 6곳과 저장본 복원 1곳
   const successCalls = script.match(
     /renderCreditSummary\(result\.summary, result\);/g
   ) ?? [];
 
-  assert.equal(successCalls.length, 6);
+  assert.equal(successCalls.length, 7);
+  const restore = script.slice(script.indexOf('const result = await validateRestore('));
+  assert.match(restore, /if \(!isCurrentMakerRequest\(scope\)\) return;\s+currentPlan = plan;/);
+  assert.match(restore, /renderPlan\(\);\s+renderCreditSummary\(result.summary, result\);\s+renderValidationResult\(result\);/);
 
   // KLAS 이수내역 가져오기 경로
   assert.match(

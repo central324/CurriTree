@@ -1,3 +1,4 @@
+import { saveMakerTransfer, consumeMakerTransfer } from '../public/klas/admission-handoff.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanPlan, parsePlan, planStore, validateRestore } from '../public/maker/plan-storage.js';
@@ -30,7 +31,12 @@ test('새로고침 후 명시적 복원, 교육과정 분리 및 삭제', () => 
   const open = () => planStore(curriculum, () => storage);
   assert.throws(() => open().load(), /없습니다/);
   open().save(plan);
+  const session = memory();
   const klas = { ...plan, reviewPendingCount: 2 };
+  saveMakerTransfer(session, {
+    plan: klas, curriculum: { ...curriculum, admissionYears: [2023] }, admissionYear: '2023',
+  });
+  assert.deepEqual(consumeMakerTransfer(session).plan, klas);
   assert.notDeepEqual(open().load(), klas);
   assert.deepEqual(open().load(), plan);
   assert.equal(planStore({ curriculumId: 'other' }, () => storage).exists(), false);
