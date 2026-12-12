@@ -50,6 +50,7 @@ let currentCurriculum = null;
 let currentPlan = null;
 // 입학년도 또는 교육과정 변경 시 증가하는 버전
 let makerScopeVersion = 0;
+let planActionId = 0;
 
 
 let pendingMakerPlan = null;
@@ -317,6 +318,7 @@ async function loadCurriculum() {
   const departmentId = departmentSelect.value;
   const curriculumId = curriculumSelect.value;
 
+  planActionId += 1;
   document.getElementById('plan-message').textContent = '';
   currentCurriculum = null;
   currentPlan = null;
@@ -578,6 +580,8 @@ courseSearch.addEventListener("input", renderCourseOptions);
 loadDepartments();
 
 admissionYearInput.addEventListener("input", () => {
+  planActionId += 1;
+  document.getElementById('plan-message').textContent = '';
   // 교육과정 로딩이 완료된 상태에서만 기존 요청을 무효화합니다.
   // 초기 로딩 중에는 최신 입학년도 입력을 로딩 결과에 적용합니다.
   if (currentCurriculum) {
@@ -1717,6 +1721,7 @@ async function handlePlanAction(action, file) {
     return;
   }
   const scope = captureMakerRequest();
+  const actionId = ++planActionId;
   const store = planStore(scope.curriculum);
   planMessage.textContent = '';
   try {
@@ -1752,11 +1757,13 @@ async function handlePlanAction(action, file) {
       planMessage.textContent = '계획을 불러오고 이수요건을 다시 검사했습니다.';
     }
   } catch (error) {
-    if (scope.curriculum === currentCurriculum) {
+    if (actionId === planActionId && scope.curriculum === currentCurriculum) {
       planMessage.textContent = '작업 실패 — ' + error.message;
     }
   } finally {
-    planPanel.inert = !isAdmissionSupported();
+    if (actionId === planActionId) {
+      planPanel.inert = !isAdmissionSupported();
+    }
   }
 }
 
