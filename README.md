@@ -9,6 +9,14 @@ KLAS에서 복사한 수강 내역을 분석하여 이수 과목을 불러오고
 
 추가적으로 전공이수체계도를 과목 관계 그래프로 시각화하여 관심 분야의 학습 경로를 탐색할 수 있도록 합니다.
 
+### 화면 미리보기
+
+| KLAS 이수내역 분석 | 커리큘럼 메이커 |
+| --- | --- |
+| ![KLAS 예시 데이터를 분석해 과목을 자동 매칭한 결과](docs/images/klas.png) | ![이수 내역을 반영한 학점 현황과 졸업요건 진행 현황](docs/images/maker.png) |
+| **전공 로드맵** | **홈** |
+| ![과목을 고르면 선수·후속 과목 경로와 과목 정보가 강조되는 전공 로드맵](docs/images/roadmap.png) | ![커리트리 홈 화면](docs/images/home.png) |
+
 > [!IMPORTANT]
 > CurriTree에서 제공하는 이수요건 판정은 **사용자가 확인한 이수 내역과 수강 계획, 서비스에 등록된 교육과정 데이터를 기준으로 한 참고 결과**입니다.
 >
@@ -332,7 +340,7 @@ AI·보안·백엔드 등의 진로 태그는 드롭다운을 이용해 선택�
 | Collaboration | Git, GitHub Issues, Pull Requests | 버전 관리와 코드 리뷰 |
 
 
-## 5. 시스템 구조와 API (예정)
+## 5. 시스템 구조와 API
 
 CurriTree는 HTML/CSS/JavaScript 기반 프론트엔드와 Express 서버로 구성합니다.
 
@@ -366,10 +374,10 @@ KLAS 원본 텍스트와 성적 원문은 서버나 LLM API로 전송하지 않�
 | `GET` | `/api/curriculum/:dept` | 과목·학점·관계·이수요건 데이터 조회 | P0 |
 | `POST` | `/api/ai/match-courses` | 불명확한 과목명을 LLM으로 분석하고 매칭 후보 반환 | P0 |
 | `POST` | `/api/validate` | 이수 내역 및 수강 계획 검증 | P0 |
-| `POST` | `/api/plans` | 수강 계획 저장 및 조회 코드 발급 | P2 |
-| `GET` | `/api/plans/:code` | 저장된 수강 계획 읽기 전용 조회 | P2 |
 
-각 API의 상세 요청·응답 형식은 기능 구현 전에 팀원들이 협의하여 `docs/`에 문서화합니다.
+각 API의 상세 요청·응답 형식은 [API·데이터 계약서](docs/CONTRACT_CHECKLIST.md)에 정리되어 있습니다.
+
+수강 계획 저장·복원(2.6)은 서버 API 없이 브라우저 저장소와 JSON 파일로 처리합니다. 서버에 계획을 저장하는 공유 기능(`/api/plans`)은 아직 구현하지 않은 P2 항목입니다(11.4).
 
 ### 5.3 KLAS 텍스트 처리
 
@@ -467,25 +475,42 @@ LLM 호출이 실패하거나 응답 형식이 잘못된 경우 수동 과목 �
 - [컴퓨터정보공학부 졸업요건 안내](https://ce.kw.ac.kr/program/requirement.php)
 - [광운대학교 공식 홈페이지](https://www.kw.ac.kr/)
 
-## 6. 프로젝트 디렉터리 구조 (예정)
+## 6. 프로젝트 디렉터리 구조
 
 ```text
 CurriTree/
-├── public/                 # HTML, CSS, 브라우저 JavaScript
-├── server/                 # Express 앱, API 라우트, 저장 서비스, LLM 연동
-├── shared/                 # 그래프 탐색, 선수 관계, 학점, 졸업요건 검증 함수
-├── data/                   # 출처·버전이 명시된 교육과정 JSON
-├── tests/                  # 단위 및 API 테스트
-├── docs/                   # 기획서, API 명세, 데이터 스키마, 개발 문서
-├── .github/                # Issue/PR 템플릿 및 CI 설정
+├── public/                 # 브라우저 화면 (HTML·CSS·JavaScript)
+│   ├── index.html          # 홈
+│   ├── layout.js           # 공통 상단바·사이드바 메뉴
+│   ├── styles.css          # 공통 디자인 토큰과 스타일
+│   ├── 404.html            # 없는 페이지 안내
+│   ├── klas/               # KLAS 수강 내역 입력·파싱·과목 매칭·예시 데이터
+│   ├── maker/              # 커리큘럼 메이커·졸업요건 진행 현황·계획 저장
+│   └── roadmap/            # 전공 로드맵 (Cytoscape.js 그래프·개인 로드맵)
+├── server/                 # Express 앱
+│   ├── app.js              # 라우트 구성 (createApp)
+│   ├── index.js            # 서버 실행
+│   ├── errors.js           # 공통 오류 응답
+│   ├── curriculum/         # 교육과정 JSON 읽기
+│   ├── maker/              # POST /api/validate
+│   ├── routes/             # POST /api/ai/match-courses
+│   ├── services/           # Gemini 과목 매칭
+│   └── middleware/         # AI 요청 횟수 제한
+├── shared/                 # 화면과 서버가 함께 쓰는 순수 함수 (브라우저에서는 /shared/)
+│   ├── curriculum/         # 데이터 계약 검사·입학년도·선행·후속 탐색(BFS/DFS)
+│   ├── maker/              # 학점·선수 과목·학기 학점 상한·이수요건 검증
+│   └── roadmap/            # 개인 로드맵 계산
+├── data/curricula/         # 출처·확인일이 적힌 교육과정 JSON (ce-2023.json)
+├── tests/                  # node --test 단위·API·통합 테스트
+├── docs/                   # API·데이터 계약서, 디자인 가이드, 로컬 실행·PR 자동화 안내
+├── .github/                # Issue·PR 템플릿, GitHub Actions CI
+├── Dockerfile              # 배포용 컨테이너 이미지
 ├── .env.example            # 환경변수 이름 예시 (비밀값 없음)
-├── .gitignore
 ├── package.json
 └── README.md
 ```
 
-> 위 구조는 초기 개발을 위한 합의안입니다. 실제 코드 구현에 따라 세부 파일은 달라질 수 있습니다. 사용자 계획 저장 파일과 `.env`는 저장소에 올리지 않습니다.
-
+> 사용자 계획 저장 파일과 `.env`는 저장소에 올리지 않습니다.
 
 ## 7. 팀원 및 역할 분담
 
