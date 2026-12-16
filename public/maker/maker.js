@@ -1,4 +1,5 @@
 import { cleanPlan, parsePlan, planStore, validateRestore } from './plan-storage.js';
+import { formatPlanText } from './plan-text.js';
 import {
   consumeMakerTransfer,
   resolveTransferAdmissionYear,
@@ -1737,6 +1738,16 @@ async function handlePlanAction(action, file) {
     } else if (action === 'export') {
       downloadPlan(cleanPlan(scope.plan, scope.curriculum));
       planMessage.textContent = 'JSON 다운로드를 시작했습니다.';
+    } else if (action === 'copy') {
+      const text = formatPlanText(scope.plan, scope.curriculum);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        throw new Error('브라우저의 클립보드 권한을 확인해 주세요.');
+      }
+      if (actionId === planActionId) {
+        planMessage.textContent = '수강 중·수강 예정 과목을 텍스트로 복사했습니다.';
+      }
     } else if (action === 'import' || action === 'load') {
       planPanel.inert = true;
       const plan = file ? parsePlan(await file.text(), scope.curriculum) : store.load();
