@@ -409,6 +409,20 @@ a.sidebar__link:hover {
 
 /* 5. 홈 화면 -------------------------------------------------------- */
 .home {
+  /* SVG viewBox 너비 720과 과목 카드 168 × 38을 기준으로 크기를 맞춥니다. */
+  --roadmap-width: max(100vw, 54rem);
+  --course-card-width: calc(var(--roadmap-width) * 168 / 720);
+  --roadmap-vertical-scale: 0.92;
+  --roadmap-link-stroke: 1.2;
+  --roadmap-link-width: calc(var(--roadmap-width) * var(--roadmap-link-stroke) / 720);
+  --course-card-height: calc(var(--roadmap-width) * 38 / 720 * var(--roadmap-vertical-scale));
+  --roadmap-top: var(--space-3);
+  --roadmap-height: calc(var(--roadmap-width) * 230 / 720);
+  --roadmap-bottom: calc(var(--roadmap-top) + var(--roadmap-height));
+  --home-raise: var(--space-12);
+  --home-padding-top: calc(var(--space-12) - var(--home-raise));
+  --home-title-size: clamp(44px, 9vw, 72px);
+  --home-intro-height: calc(96px + 3 * var(--space-2) + var(--home-title-size) * 1.1 + 17px * 1.65);
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -417,14 +431,18 @@ a.sidebar__link:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-12) var(--space-4);
+  padding: var(--home-padding-top) var(--space-4) calc(var(--space-12) + var(--home-raise));
   text-align: center;
 }
 
-/* 로고·제목은 배경 이수표 위에 올리되, 마우스는 아래 이수표로 통과시킵니다. */
-.home > :not(.roadmap) {
+/* 로고 위에서도 배경 이수표에 마우스를 올릴 수 있습니다. */
+.home__intro {
   position: relative;
+  top: calc(-1 * var(--space-8));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   pointer-events: none;
 }
 
@@ -434,7 +452,7 @@ a.sidebar__link:hover {
 }
 
 .home__title {
-  font-size: clamp(44px, 9vw, 72px);
+  font-size: var(--home-title-size);
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.03em;
@@ -446,14 +464,106 @@ a.sidebar__link:hover {
   color: var(--color-ink-muted);
 }
 
+.home__quick-links {
+  --quick-link-gap: clamp(20px, 4vw, 56px);
+  --quick-link-stroke: calc(var(--roadmap-link-width) * var(--roadmap-vertical-scale));
+  /* 배경 이수표는 중앙 y=150에서 마지막 카드 아래쪽 y=259까지 이어집니다. */
+  --roadmap-content-bottom: calc(var(--roadmap-top) + var(--roadmap-height) / 2 + var(--roadmap-width) * 109 / 720 * var(--roadmap-vertical-scale));
+  --quick-links-min-top: max(calc(var(--roadmap-bottom) + var(--space-6) - var(--home-raise)), calc(var(--roadmap-content-bottom) + var(--space-2)));
+  position: absolute;
+  top: max(calc(50% + var(--home-intro-height) / 2 + var(--space-6) - var(--home-raise)), var(--quick-links-min-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, var(--course-card-width));
+  grid-auto-rows: minmax(var(--course-card-height), auto);
+  gap: var(--quick-link-gap);
+  pointer-events: none;
+}
+
+.home__quick-links::before {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--quick-link-stroke);
+  transform: translateY(-50%);
+  background: var(--color-accent);
+  content: '';
+}
+
+.home__quick-links a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: calc(var(--roadmap-width) * 10 / 720);
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 var(--quick-link-stroke) var(--color-accent);
+  color: var(--color-accent);
+  font-size: calc(var(--roadmap-width) * 14 / 720);
+  font-weight: 600;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.home__quick-links a:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.home__quick-links a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .home__quick-links {
+    --quick-link-gap: var(--space-4);
+    --quick-link-stroke: var(--roadmap-link-width);
+    grid-template-columns: var(--course-card-width);
+  }
+
+  .home__quick-links::before {
+    inset: 0 auto 0 50%;
+    width: var(--quick-link-stroke);
+    height: auto;
+    transform: translateX(-50%);
+  }
+}
+
+@media (forced-colors: active) {
+  .home__quick-links a {
+    border: var(--quick-link-stroke) solid LinkText;
+  }
+}
+
+@media (max-height: 650px), (min-aspect-ratio: 17/8), (max-width: 700px) and (max-height: 740px) {
+  .home {
+    justify-content: flex-start;
+  }
+
+  .home__intro {
+    top: calc(-1 * var(--home-padding-top));
+  }
+
+  .home__quick-links {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    margin-top: max(var(--space-6), calc(var(--quick-links-min-top) - var(--home-padding-top) - var(--home-intro-height)));
+  }
+}
+
 /* 홈 배경 이수표 애니메이션
-   - 전체 이수표 가운데를 크게 확대해 홈 화면 전체에 흐리게 깔아 둡니다 (viewBox + slice).
+   - 확대된 이수표를 홈 위쪽에 흐리게 배치합니다.
    - 순서: 첫째 칸 카드 → 선 → 둘째 칸 카드 → 선 → … → 넷째 칸 카드 (data-step 1~7)
    - 같은 단계 안에서는 data-order 순서로 조금씩 늦게 나타납니다.
    - 속도 --roadmap-step·--roadmap-stagger, 흐린 정도 --roadmap-dim 으로 조절합니다. */
 .roadmap {
   position: absolute;
-  inset: 0;
+  inset: var(--roadmap-top) 0 auto;
+  height: var(--roadmap-height);
+  overflow: hidden;
   z-index: -1;
 }
 
@@ -462,9 +572,14 @@ a.sidebar__link:hover {
   --roadmap-stagger: 0.08s;
   --roadmap-dim: 0.16;
   --roadmap-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  position: absolute;
+  inset: 50% auto auto 50%;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: var(--roadmap-width);
+  height: calc(var(--roadmap-width) * 340 / 720);
+  /* 과목 카드의 세로 중심 y=150을 viewBox의 중심 y=130에 맞춥니다. */
+  transform: translate(-50%, calc(-50% - var(--roadmap-width) * 20 / 720 * var(--roadmap-vertical-scale)))
+    scaleY(var(--roadmap-vertical-scale));
   font-family: inherit;
 }
 
@@ -472,7 +587,7 @@ a.sidebar__link:hover {
   fill: none;
   stroke: var(--color-accent);
   stroke-opacity: 0.5;
-  stroke-width: 1.2;
+  stroke-width: var(--roadmap-link-stroke);
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   transition:
@@ -497,6 +612,10 @@ a.sidebar__link:hover {
 }
 
 .roadmap__course text {
+  /* SVG의 세로 축소 비율을 과목명의 가로에도 적용해 글자 비율을 유지합니다. */
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleX(var(--roadmap-vertical-scale));
   font-size: 14px;
   font-weight: 500;
   fill: var(--color-ink);
